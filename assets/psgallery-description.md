@@ -52,8 +52,9 @@ Install-Module CharlandCustomizations -Scope CurrentUser
 
 # Import and use
 Import-Module CharlandCustomizations
-Find-CHARCFNStackError -StackName my-failed-stack
-Set-CHARAWSEnv -ProfileName my-sso-profile
+Set-AWSCredential -ProfileName my-sso-profile
+Set-CHARAWSEnv
+Find-CHARCFNStackError -RootStackName my-failed-stack -ProfileName my-sso-profile
 ```
 
 ## Requirements
@@ -65,4 +66,4 @@ Set-CHARAWSEnv -ProfileName my-sso-profile
 
 - **GitHub**: [ccharland/CharlandCustomizations](https://github.com/ccharland/CharlandCustomizations)
 - **Changelog**: [CHANGELOG.md](https://github.com/ccharland/CharlandCustomizations/blob/main/docs/CHANGELOG.md)
-- **License**: [MIT](https://github.com/ccharland/CharlandCustomizations/blob/main/LICENSE)
+- **License**: [Apache License 2.0](https://github.com/ccharland/CharlandCustomizations/blob/main/LICENSE)
