@@ -30,7 +30,7 @@ CompanyName = ''
 Copyright = '(c) Christopher Charland. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'Public PowerShell module and scripts for daily customization and automation tasks.'
+Description = 'AWS operations toolkit for PowerShell 7 — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows. Includes SSO credential helpers and security group auditing.'
 
 # Minimum version of the PowerShell engine required by this module
 PowerShellVersion = '7.2'
@@ -171,11 +171,42 @@ PrivateData = @{
 
         # Tags applied to this module. These help with module discovery in online galleries.
         Tags = @(
-            'Automation',
+            # Platform
             'AWS',
-            'CloudFormation',
+            'AmazonWebServices',
             'PowerShell',
-            'Utilities'
+            'PSCore',
+            'PowerShell7',
+            # AWS Services
+            'CloudFormation',
+            'CFN',
+            'IAM',
+            'ACM',
+            'EC2',
+            'S3',
+            'Lambda',
+            'SSM',
+            'AWSConfig',
+            'CertificateManager',
+            # Use cases
+            'Automation',
+            'CloudOps',
+            'DevOps',
+            'SRE',
+            'Audit',
+            'SecurityAudit',
+            'DriftDetection',
+            'Compliance',
+            'StackDeployment',
+            'MultiAccount',
+            # Specific features
+            'IAMPolicyAudit',
+            'DeletedPrincipals',
+            'StackErrors',
+            'PatchCompliance',
+            'CertificateInventory',
+            'SecurityGroups',
+            'SSOCredentials'
         )
 
         # A URL to the license for this module.

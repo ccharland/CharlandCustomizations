@@ -1,10 +1,35 @@
 # CharlandCustomizations
 
+[![PowerShell Gallery Version](https://img.shields.io/powershellgallery/v/CharlandCustomizations)](https://www.powershellgallery.com/packages/CharlandCustomizations)
+[![PowerShell Gallery Downloads](https://img.shields.io/powershellgallery/dt/CharlandCustomizations)](https://www.powershellgallery.com/packages/CharlandCustomizations)
+[![PowerShell 7.2+](https://img.shields.io/badge/PowerShell-7.2%2B-blue)](https://github.com/PowerShell/PowerShell)
+
 ![Project Icon](assets/icon-128.png)
 
-This is my public release for my PowerShell module and related automation. These functions are primarily for my own use, and are public so I can easily use them in CloudShell, AWS WorkSpaces, and other environments without needing to clone this repository.
+**AWS operations toolkit for PowerShell 7** — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows.
+
+```powershell
+Install-Module CharlandCustomizations -Scope CurrentUser
+```
+
+---
+
+## Features
+
+- **CloudFormation troubleshooting** — `Find-CHARCFNStackError` pinpoints stack deployment failures
+- **IAM policy auditing** — detect deleted principals in policies and trust relationships
+- **ACM certificate management** — inventory, test, import, and safely replace certificates
+- **AWS Config compliance** — query non-compliant resources and detect drift across stacks
+- **EC2 operations** — security group auditing, snapshot/volume reports, process discovery via SSM
+- **Multi-account automation** — SSO credential helpers, profile management, cross-account workflows
+- **S3 utilities** — bucket clearing, object counts, and inventory
+- **Lambda auditing** — find deprecated runtimes across your accounts
 
 All public commands use the "CHAR" prefix before the noun of the command (e.g., `Find-CHARCFNStackError`, `Set-CHARAWSEnv`).
+
+---
+
+This module is primarily for my own use, and is public so I can easily use them in CloudShell, AWS WorkSpaces, and other environments without needing to clone this repository.
 
 > **v0.4.0 Breaking Change:** All commands were renamed from the `CC` prefix to `CHAR` (e.g., `Find-CCCFNStackError` → `Find-CHARCFNStackError`). If you are upgrading from v0.3.x or earlier, update your scripts to use the new prefix. See [docs/CHANGELOG.md](docs/CHANGELOG.md) for full details.
 
