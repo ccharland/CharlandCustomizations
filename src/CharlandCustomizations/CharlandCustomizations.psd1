@@ -198,8 +198,8 @@ PrivateData = @{
             'SecurityAudit',
             'SecurityGroups',
             'SRE',
-            'SSOCredentials',
             'SSM',
+            'SSOCredentials',
             'StackDeployment',
             'StackErrors'
         )
