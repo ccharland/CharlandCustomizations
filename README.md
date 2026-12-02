@@ -68,7 +68,7 @@ Set-CHARAWSEnv
 
 You don't need to know the AWS Tools for PowerShell module layout to get started.
 
-- **Dependencies handled for you.** On import, the module offers to install `AWS.Tools.Common`. Each AWS-facing command checks for its service module (for example `AWS.Tools.EC2`) on first use and offers to install the matching version. Set `CHAR_AUTO_INSTALL_AWS_TOOLS=true` for unattended runs (CloudShell, pipelines), or use `-Force` on `Test-CHARAWSCmdlet`.
+- **Dependencies handled for you.** On import, the module offers to install `AWS.Tools.Common`. Commands using `Test-CHARAWSCmdlet` also offer to install matching service modules. For unattended runs, set `$env:CHAR_AUTO_INSTALL_AWS_TOOLS = 'true'` before import to bypass only the Common installation prompt, then preinstall required service modules or invoke `Test-CHARAWSCmdlet -Name <required-cmdlet> -Force` for each required cmdlet.
 - **Forgiving input and useful defaults.** `Test-CHARConfigResourceType 'aws::ec2::instance'` returns `AWS::EC2::Instance`. `Get-CHAREC2SGInUse` works with no arguments.
 - **Estate-wide in one line.** `Invoke-CHARScriptMultiRegionProfile` runs your script block per profile and region, and a failure in one region doesn't stop the run.
 

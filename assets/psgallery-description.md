@@ -8,6 +8,7 @@
 - `Find-CHARCFNStackError` — pinpoint stack deployment failures with detailed error messages
 - `New-CHARCFNStackFromDirectory` / `Update-CHARCFNStackFromDirectory` — deploy stacks from organized directory structures
 - `Start-CHARMultiStackDriftDetection` — detect drift across multiple stacks
+- `Get-CHARAWSAccountListOfDriftedResource` — report CloudFormation resource drift for one AWS account and region
 
 ### IAM Policy Auditing
 - `Find-CHARDeletedPrincipalPolicy` — detect deleted principals in customer-managed policies
@@ -23,7 +24,6 @@
 ### AWS Config & Compliance
 - `Get-CHARConfigNonCompliantResource` — query non-compliant resources
 - `Get-CHARConfigResourceComplianceReport` — generate compliance reports
-- `Get-CHARAWSAccountListOfDriftedResource` — find drift across accounts
 
 ### EC2 Operations
 - `Find-CHAROpenSecurityGroup` — audit security groups for overly permissive rules
@@ -44,7 +44,7 @@
 
 ### S3 Utilities
 - `Clear-CHARS3Bucket` — safely empty buckets
-- `Get-CHARAWSObjectCount` — count objects across buckets
+- `Get-CHARAWSObjectCount` — report regional counts of S3 buckets, CloudFormation stacks, VPCs, EC2 instances, and Lambda functions
 
 ### Lambda
 - `Get-CHARDeprecatedLMFunctionList` — find functions using deprecated runtimes
