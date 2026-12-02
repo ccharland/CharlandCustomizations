@@ -1,10 +1,36 @@
 # CharlandCustomizations
 
+[![PowerShell Gallery Version](https://img.shields.io/powershellgallery/v/CharlandCustomizations)](https://www.powershellgallery.com/packages/CharlandCustomizations)
+[![PowerShell Gallery Downloads](https://img.shields.io/powershellgallery/dt/CharlandCustomizations)](https://www.powershellgallery.com/packages/CharlandCustomizations)
+[![PowerShell 7.2+](https://img.shields.io/badge/PowerShell-7.2%2B-blue)](https://github.com/PowerShell/PowerShell)
+
 ![Project Icon](assets/icon-128.png)
 
-This is my public release for my PowerShell module and related automation. These functions are primarily for my own use, and are public so I can easily use them in CloudShell, AWS WorkSpaces, and other environments without needing to clone this repository.
+**AWS operations toolkit for PowerShell 7** — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows.
+
+```powershell
+Install-Module CharlandCustomizations -Scope CurrentUser
+```
+
+---
+
+## Features
+
+- **CloudFormation troubleshooting** — `Find-CHARCFNStackError` pinpoints stack deployment failures
+- **IAM policy auditing** — detect deleted principals in policies and trust relationships
+- **ACM certificate management** — inventory, test, import, and safely replace certificates
+- **AWS Config compliance** — query non-compliant resources and detect drift across stacks
+- **EC2 operations** — security group auditing, snapshot/volume reports, process discovery via SSM
+- **Multi-account automation** — SSO credential helpers, profile management, cross-account workflows
+- **S3 utilities** — bucket clearing, object counts, and inventory
+- **Lambda auditing** — find deprecated runtimes across your accounts
+- **Beginner friendly** — missing `AWS.Tools.*` modules are installed for you (with a prompt, version-matched to `AWS.Tools.Common`), commands forgive near-miss input and run with no arguments, and `Invoke-CHARScriptMultiRegionProfile` runs a script block across accounts and regions without hand-written loops
 
 All public commands use the "CHAR" prefix before the noun of the command (e.g., `Find-CHARCFNStackError`, `Set-CHARAWSEnv`).
+
+---
+
+This module is built for my own use in CloudShell, AWS WorkSpaces, and other environments without cloning this repository, and is designed so others can pick it up without extra setup.
 
 > **v0.4.0 Breaking Change:** All commands were renamed from the `CC` prefix to `CHAR` (e.g., `Find-CCCFNStackError` → `Find-CHARCFNStackError`). If you are upgrading from v0.3.x or earlier, update your scripts to use the new prefix. See [docs/CHANGELOG.md](docs/CHANGELOG.md) for full details.
 
@@ -35,8 +61,18 @@ Import-Module CharlandCustomizations
 
 # Examples
 Find-CHARCFNStackError
-Set-CHARAWSEnv -ProfileName my-sso-profile
+Set-CHARAWSEnv
 ```
+
+## Designed for newcomers
+
+You don't need to know the AWS Tools for PowerShell module layout to get started.
+
+- **Dependencies handled for you.** On import, the module offers to install `AWS.Tools.Common`. Commands using `Test-CHARAWSCmdlet` also offer to install matching service modules. For unattended runs, set `$env:CHAR_AUTO_INSTALL_AWS_TOOLS = 'true'` before import to bypass only the Common installation prompt, then preinstall required service modules or invoke `Test-CHARAWSCmdlet -Name <required-cmdlet> -Force` for each required cmdlet.
+- **Forgiving input and useful defaults.** `Test-CHARConfigResourceType 'aws::ec2::instance'` returns `AWS::EC2::Instance`. `Get-CHAREC2SGInUse` works with no arguments.
+- **Estate-wide in one line.** `Invoke-CHARScriptMultiRegionProfile` runs your script block per profile and region, and a failure in one region doesn't stop the run.
+
+Design rationale: [ADR-009](docs/architecture-decisions/009-newcomer-friendly-design-choices.md).
 
 ## Repository baseline
 ```
