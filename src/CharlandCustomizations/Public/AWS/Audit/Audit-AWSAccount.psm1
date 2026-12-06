@@ -684,8 +684,9 @@ function Get-CHAREC2SGInUse {
             }
             $UsedByCount += $NeptuneClusters.Count
             # Get associated Amazon MQ brokers
-            $MQBrokers = $MQBrokersMaster | ForEach-Object { Get-MQBroker @awsParams | Where-Object {
-                    $_.SecurityGroups -contains $SG }
+            # Get-MQBrokerList returns summaries without SecurityGroups; describe each broker by BrokerId
+            $MQBrokers = $MQBrokersMaster | Where-Object {
+                (Get-MQBroker -BrokerId $_.BrokerId @awsParams).SecurityGroups -contains $SG
             }
             $UsedByCount += $MQBrokers.Count
 
