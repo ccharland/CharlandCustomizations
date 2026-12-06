@@ -3,6 +3,12 @@
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
 ## [Unreleased]
+## [0.9.1] - 2026-12-06
+### Fixed
+- `Get-CHAREC2SGInUse` now describes each MQ broker by `BrokerId`, so security-group usage counts are correct (#149)
+### Changed
+- Module manifest version bumped to `0.9.1`
+- Removed the Authenticode signature from `Audit-AWSAccount.psm1`
 ## [0.9.0] - 2026-11-22
 ### Added
 - `Get-CHARPrincipalPermission` — audits the permissions of an IAM principal, with optional action and effect filters, in `IAM-Customizations.psm1`, backed by new private helpers in `Private/IAMPrivateFunctions.ps1` (#128)
