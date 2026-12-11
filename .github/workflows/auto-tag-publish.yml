@@ -192,6 +192,21 @@ jobs:
             echo "GPG_WRAPPER=$RUNNER_TEMP/gpg-loopback.sh"
           } >> "$GITHUB_ENV"
 
+      - name: Check RELEASE_PAT works
+        if: steps.check-publish.outputs.is_publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::RELEASE_PAT secret is not configured."
+            exit 1
+          fi
+          if ! gh api "repos/${{ github.repository }}" --silent; then
+            echo "::error::RELEASE_PAT is expired or has no access to this repo."
+            exit 1
+          fi
+          echo "RELEASE_PAT is valid."
+
       - name: Create and push signed tag
         if: steps.check-publish.outputs.is_publish == 'true'
         env:
@@ -221,12 +236,20 @@ jobs:
           # actions/checkout configures an Authorization header using GITHUB_TOKEN; unset it so git uses the PAT helper above.
           git config --local --unset-all http.https://github.com/.extraheader || true
 
-          git tag -s "$TAG" -m "Release $TAG"
+          if ! git tag -s "$TAG" -m "Release $TAG"; then
+            echo "::error::Signing tag $TAG failed. Check TAG_SIGNING_GPG_PRIVATE_KEY and its passphrase."
+            exit 1
+          fi
 
           if [ "$DRY_RUN" = "true" ]; then
             echo "::warning::DRY RUN — would push tag $TAG but skipping."
             echo "::notice::Tag $TAG created locally (not pushed). Workflow validated successfully."
           else
-            git push origin "refs/tags/$TAG"
+            if ! git push origin "refs/tags/$TAG" 2>"$RUNNER_TEMP/push.err"; then
+              cat "$RUNNER_TEMP/push.err"
+              REASON=$(grep -m1 -E 'GH013|rule|denied|Authentication|403' "$RUNNER_TEMP/push.err")
+              echo "::error::Tag push refused: ${REASON:-see log above}"
+              exit 1
+            fi
             echo "::notice::Created signed tag $TAG — publish workflow will trigger."
           fi

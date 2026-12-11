@@ -274,7 +274,7 @@ jobs:
   protect-tag:
     name: Lock release tag
     needs: [publish, resolve-tag]
-    if: ${{ inputs.dry_run != 'true' }}
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     steps:
       - name: Mark tag as immutable via GitHub API
