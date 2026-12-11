@@ -138,7 +138,7 @@ The release automation (`auto-tag-publish.yml` and `publish.yml`) depends on the
 
 | Secret | Used by | What it is | Renew |
 |---|---|---|---|
-| `RELEASE_PAT` | `auto-tag-publish.yml` (tag push) | Fine-grained PAT, only this repo, **Contents: Read and write** | **Before it expires** (last set 2026-12-11) |
+| `RELEASE_PAT` | `auto-tag-publish.yml` (tag push) | Fine-grained PAT, only this repo, **Contents: Read and write** | **Before 2027-07-01** (set 2026-12-11, expires 2027-07-01) |
 | `PSGALLERY_API_KEY` | `publish.yml` | PowerShell Gallery API key (push scope for this package) | Before its expiry on PowerShell Gallery |
 | `TAG_SIGNING_GPG_PRIVATE_KEY` / `TAG_SIGNING_GPG_PASSPHRASE` | `auto-tag-publish.yml` (tag signing) | GPG key `FD11E7D17FE07968` | When the key expires or is rotated |
 | `TAG_SIGNING_GPG_PUBLIC_KEY` | `publish.yml` (tag verification) | Public half of the same key | With the private key |
