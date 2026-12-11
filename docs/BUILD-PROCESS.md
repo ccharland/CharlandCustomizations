@@ -132,6 +132,36 @@ Notes:
    - Current branch is `main`
    - `HEAD` has immutable release tag `ModuleVersion[-Prerelease]` from `CharlandCustomizations.psd1` (for example, `0.2.0-beta1` or `0.2.0`)
 
+### Release Secrets and Renewal
+
+The release automation (`auto-tag-publish.yml` and `publish.yml`) depends on these repository secrets. If one expires, releases stop.
+
+| Secret | Used by | What it is | Renew |
+|---|---|---|---|
+| `RELEASE_PAT` | `auto-tag-publish.yml` (tag push) | Fine-grained PAT, only this repo, **Contents: Read and write** | **Before it expires** (last set 2026-12-11) |
+| `PSGALLERY_API_KEY` | `publish.yml` | PowerShell Gallery API key (push scope for this package) | Before its expiry on PowerShell Gallery |
+| `TAG_SIGNING_GPG_PRIVATE_KEY` / `TAG_SIGNING_GPG_PASSPHRASE` | `auto-tag-publish.yml` (tag signing) | GPG key `FD11E7D17FE07968` | When the key expires or is rotated |
+| `TAG_SIGNING_GPG_PUBLIC_KEY` | `publish.yml` (tag verification) | Public half of the same key | With the private key |
+
+> **Owner action:** renew `RELEASE_PAT` before it expires. An expired `RELEASE_PAT` stopped the v0.9.0 release:
+> auto-tag run [45099732111](https://github.com/ccharland/CharlandCustomizations/actions/runs/45099732111) failed with
+> `remote: Invalid username or token` and no `v0.9.0` tag was created.
+
+To renew `RELEASE_PAT`:
+
+1. Create a fine-grained PAT: repository access **Only** `ccharland/CharlandCustomizations`, permission **Contents: Read and write**, nothing else.
+2. Save it (it prompts, so the token is not shown):
+
+   ```bash
+   gh secret set RELEASE_PAT --repo ccharland/CharlandCustomizations
+   ```
+
+3. Check it with a dry run. The **Check RELEASE_PAT works** step must print `RELEASE_PAT is valid.`:
+
+   ```bash
+   gh workflow run auto-tag-publish.yml --repo ccharland/CharlandCustomizations --ref main -f dry_run=true
+   ```
+
 ### Source Signature Compliance Gate
 
 Validate source and release scripts before packaging/publishing:
