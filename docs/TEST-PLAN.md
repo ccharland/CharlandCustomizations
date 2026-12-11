@@ -175,6 +175,7 @@ Minimum tests:
 ### Priority 3: Audit And Reporting
 
 - Functions that read state, report, or audit without mutating credentials or resources.
+- KMS audit: `Find-CHARKMSKeyResource`, `Find-CHARKMSKeyPolicyDeletedPrincipal`, and the private helper `Test-CHARConfigRecordedPrincipal`. Tests live in `tests/src/Public/AWS/KMS/KMS-Customizations/` and `tests/src/Private/`. Required cases: each service scanner, key matching by ARN/ID/alias, a failing service, no object-level cmdlet calls, unique-ID principals, cross-account skip, and a Config recorder that is off (one warning, `NotRecorded`).
 
 Minimum tests:
 

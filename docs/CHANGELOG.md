@@ -3,6 +3,20 @@
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
 ## [Unreleased]
+
+## [0.10.0] - 2026-12-11
+### Added
+- `KMS-Customizations.psm1` — new nested module under `Public/AWS/KMS/` with read-only KMS audit functions (#85)
+- `Find-CHARKMSKeyResource` — lists resources that use a KMS key across S3, EBS, RDS, DynamoDB, SQS, SNS, Secrets Manager, Lambda, CloudWatch Logs, and EFS, reading resource-level configuration only (#85)
+- `Find-CHARKMSKeyPolicyDeletedPrincipal` — finds KMS key policies that reference deleted IAM principals, using the AWS Config recorder; `NotRecorded` results are marked `Unconfirmed` because a never-recorded principal cannot be told from a deleted one (#85)
+- Private helper `Test-CHARConfigRecordedPrincipal` — reusable check of whether Config recorded an IAM user or role and whether it was deleted (#85)
+- Private helper file `Private/KMSPrivateFunctions.ps1` with the per-service usage scanners (#85)
+- Pester tests for the KMS module and the Config helper (#85)
+- `docs/KMS-Customizations.md`
+### Changed
+- Module manifest version bumped to `0.10.0`; `NestedModules` now includes `Public/AWS/KMS/KMS-Customizations.psm1`; `FunctionsToExport` expanded with 2 new functions (62 total exported functions)
+### Deferred
+- A "key last used" report. Its data source is undecided, so v1 ships without it.
 ## [0.9.0] - 2026-11-22
 ### Added
 - `Get-CHARPrincipalPermission` — audits the permissions of an IAM principal, with optional action and effect filters, in `IAM-Customizations.psm1`, backed by new private helpers in `Private/IAMPrivateFunctions.ps1` (#128)
