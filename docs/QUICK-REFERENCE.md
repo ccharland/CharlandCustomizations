@@ -138,6 +138,18 @@ Find-CHAREC2Process -InstanceId i-0123456789abcdef0 -LinuxProcess nginx -Region 
 Find-CHAREC2MissingProcess -InstanceId i-0123456789abcdef0 -LinuxProcess nginx -Region us-east-1
 ```
 
+### KMS Auditing
+
+```powershell
+# List resources (S3, EBS, RDS, DynamoDB, SQS, SNS, Secrets Manager, Lambda, Logs, EFS) that use a key
+Find-CHARKMSKeyResource -KeyArn arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+
+# Find key policies that name deleted IAM principals (needs the AWS Config recorder for IAM)
+Find-CHARKMSKeyPolicyDeletedPrincipal -Region us-east-1 -ConfigRegion us-east-1
+```
+
+See [KMS-Customizations.md](KMS-Customizations.md) for the Config gap and required permissions.
+
 ### IP and Utility Helpers
 
 ```powershell
