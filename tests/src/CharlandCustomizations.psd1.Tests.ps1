@@ -5,4 +5,20 @@ Describe 'CharlandCustomizations manifest metadata' -Tag 'Unit' {
 
         $manifest.PrivateData.PSData.IconUri | Should -Be 'https://raw.githubusercontent.com/ccharland/CharlandCustomizations/main/assets/icon-512.png'
     }
+
+    # Regression: the Account Guard functions were exported in FunctionsToExport but the nested
+    # module was missing from NestedModules, so they were not available after Import-Module.
+    It 'lists every nested module file that exists under Public and no missing ones' {
+        $srcRoot = Join-Path $PSScriptRoot '../../src/CharlandCustomizations'
+        $manifest = Import-PowerShellDataFile -Path (Join-Path $srcRoot 'CharlandCustomizations.psd1')
+
+        foreach ($nested in $manifest.NestedModules) {
+            Test-Path (Join-Path $srcRoot $nested) | Should -BeTrue -Because "$nested is listed in NestedModules"
+        }
+        $onDisk = Get-ChildItem -Path (Join-Path $srcRoot 'Public') -Recurse -Filter '*.psm1' -File |
+            ForEach-Object { [System.IO.Path]::GetRelativePath($srcRoot, $_.FullName).Replace('\', '/') }
+        foreach ($file in $onDisk) {
+            $manifest.NestedModules | Should -Contain $file -Because "$file exists under Public but is not in NestedModules"
+        }
+    }
 }

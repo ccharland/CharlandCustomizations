@@ -67,6 +67,7 @@ PowerShellVersion = '7.2'
 
 # Modules to import as nested modules of the module specified in RootModule/ModuleToProcess
 NestedModules = @(
+    'Public/AWS/AccountGuard/AccountGuard-Operations.psm1',
     'Public/AWS/ACM/ACM-Customizations.psm1',
     'Public/AWS/Audit/Audit-AWSAccount.psm1',
     'Public/AWS/AWSCustomizations.psm1',
