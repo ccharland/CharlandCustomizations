@@ -34,10 +34,10 @@
       "answer": "JSON file in ~/.charlandcustomizations/account-guard.json (override by env var)"
     }
   ],
-  "blocking": "Waiting for the user to approve tasks.md",
+  "blocking": null,
   "context": {
     "template": "Public/AWS/Config/Config-Operations.psm1 (nested module pattern)",
-    "phase": "tasks",
+    "phase": "done",
     "approved": [
       "requirements",
       "design"

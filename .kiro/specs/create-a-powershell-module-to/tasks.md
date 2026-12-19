@@ -10,7 +10,7 @@ Notes for every task:
 
 ## Tasks
 
-- [ ] 1. Create the module skeleton and shared state
+- [x] 1. Create the module skeleton and shared state
   - Create `src/CharlandCustomizations/Public/AWS/AccountGuard/AccountGuard-Operations.psm1` with a file-level help block (`.SYNOPSIS`, `.DESCRIPTION`, `.NOTES`).
   - Dot-source `New-AWSParamSplat.ps1` and `Test-CHARAWSCmdlet.ps1` with the same relative paths as `Config-Operations.psm1`.
   - Declare `$script:AccountGuardCache` (`Entries`, `Failed`, `Error`, `Path`) and `$script:AccountGuardOverrides`.
@@ -18,63 +18,63 @@ Notes for every task:
   - Add `src/CharlandCustomizations/Public/AWS/AccountGuard/README.md` (purpose, functions, storage path, session-cache note, override note).
   - _Requirements: 9.1, 9.3, 1.16_
 
-- [ ] 2. Registry private helpers
-  - [ ] 2.1 `Get-AccountGuardPath`: return `$env:CHAR_ACCOUNTGUARD_PATH`, else `~/.charlandcustomizations/account-guard.json`.
+- [x] 2. Registry private helpers
+  - [x] 2.1 `Get-AccountGuardPath`: return `$env:CHAR_ACCOUNTGUARD_PATH`, else `~/.charlandcustomizations/account-guard.json`.
     - _Requirements: 1.6, 1.7_
-  - [ ] 2.2 `Test-AccountGuardEntryValue`: validate `AccountId` (`^\d{12}$`), `Region` (region pattern or `*`), `Type` (case-insensitive `Production`, `Development`, `Sandbox`, canonical casing returned).
+  - [x] 2.2 `Test-AccountGuardEntryValue`: validate `AccountId` (`^\d{12}$`), `Region` (region pattern or `*`), `Type` (case-insensitive `Production`, `Development`, `Sandbox`, canonical casing returned).
     - _Requirements: 1.2, 1.3, 1.4_
-  - [ ] 2.3 `Read-AccountGuardFile`: read the `{ Version, Entries }` JSON. Missing file returns an empty list. Invalid JSON, an invalid entry, or a duplicate `AccountId`/`Region` pair throws an error that names the path.
+  - [x] 2.3 `Read-AccountGuardFile`: read the `{ Version, Entries }` JSON. Missing file returns an empty list. Invalid JSON, an invalid entry, or a duplicate `AccountId`/`Region` pair throws an error that names the path.
     - _Requirements: 1.5, 1.8, 1.9_
-  - [ ] 2.4 `Write-AccountGuardFile`: create the parent directory, write `<path>.<guid>.tmp` in the same directory as UTF-8, replace the target with `Move-Item -Force`, remove the temp file in `finally`, set mode `0600` on Linux and macOS with `[System.IO.File]::SetUnixFileMode`.
+  - [x] 2.4 `Write-AccountGuardFile`: create the parent directory, write `<path>.<guid>.tmp` in the same directory as UTF-8, replace the target with `Move-Item -Force`, remove the temp file in `finally`, set mode `0600` on Linux and macOS with `[System.IO.File]::SetUnixFileMode`.
     - _Requirements: 1.6, 2.11_
-  - [ ] 2.5 `Initialize-AccountGuardCache`: fill the cache from the file; on any exception write a warning with the path, set `Failed` and `Error`, and return without throwing. Call it once at the bottom of the module.
+  - [x] 2.5 `Initialize-AccountGuardCache`: fill the cache from the file; on any exception write a warning with the path, set `Failed` and `Error`, and return without throwing. Call it once at the bottom of the module.
     - _Requirements: 1.10, 1.14_
-  - [ ] 2.6 `Find-AccountGuardEntry`: exact region (case-insensitive) first, then `*`, then `$null`, by region specificity only, never by type.
+  - [x] 2.6 `Find-AccountGuardEntry`: exact region (case-insensitive) first, then `*`, then `$null`, by region specificity only, never by type.
     - _Requirements: 4.3_
 
-- [ ] 3. Registry maintenance functions
-  - [ ] 3.1 `Get-CHARAccountGuardEntry` with `-AccountId`, `-Region`, `-Type`, `-Reload`. Read from the cache; `-Reload` re-reads the file and throws on an invalid file; sort by `AccountId`, then `Region`; type name `CHAR.AccountGuardEntry`.
+- [x] 3. Registry maintenance functions
+  - [x] 3.1 `Get-CHARAccountGuardEntry` with `-AccountId`, `-Region`, `-Type`, `-Reload`. Read from the cache; `-Reload` re-reads the file and throws on an invalid file; sort by `AccountId`, then `Region`; type name `CHAR.AccountGuardEntry`.
     - _Requirements: 1.11, 1.13, 2.1, 2.2, 2.3, 2.12_
-  - [ ] 3.2 `Set-CHARAccountGuardEntry` with `SupportsShouldProcess` (`Medium`), pipeline by property name, `-PassThru`, `-Force`. Build the new list, call `ShouldProcess`, write the file, then update the cache and clear `Failed`. A failed cache needs a successful re-read or `-Force` first.
+  - [x] 3.2 `Set-CHARAccountGuardEntry` with `SupportsShouldProcess` (`Medium`), pipeline by property name, `-PassThru`, `-Force`. Build the new list, call `ShouldProcess`, write the file, then update the cache and clear `Failed`. A failed cache needs a successful re-read or `-Force` first.
     - _Requirements: 1.12, 2.4, 2.5, 2.6, 2.9, 2.10, 1.15_
-  - [ ] 3.3 `Remove-CHARAccountGuardEntry` with the same shape. A missing entry writes a non-terminating error with ID `CHARAccountGuard.EntryNotFound` and changes nothing.
+  - [x] 3.3 `Remove-CHARAccountGuardEntry` with the same shape. A missing entry writes a non-terminating error with ID `CHARAccountGuard.EntryNotFound` and changes nothing.
     - _Requirements: 2.7, 2.8, 2.9, 2.10_
-  - [ ] 3.4 Add the three functions to `Export-ModuleMember`, sorted.
+  - [x] 3.4 Add the three functions to `Export-ModuleMember`, sorted.
     - _Requirements: 9.3_
 
-- [ ] 4. Checkpoint: registry works
+- [x] 4. Checkpoint: registry works
   - Import the module from source with `Import-Module ./src/CharlandCustomizations/CharlandCustomizations.psd1 -Force` and exercise add, list, replace, remove with a temporary `CHAR_ACCOUNTGUARD_PATH`.
   - Commit: `feat: Add account guard registry functions`
 
-- [ ] 5. Override functions
-  - [ ] 5.1 Private helpers `Get-AccountGuardUtcNow` and `Find-AccountGuardOverride` (remove expired Overrides first, exact region before `*`).
+- [x] 5. Override functions
+  - [x] 5.1 Private helpers `Get-AccountGuardUtcNow` and `Find-AccountGuardOverride` (remove expired Overrides first, exact region before `*`).
     - _Requirements: 7.9, 7.24_
-  - [ ] 5.2 `Grant-CHARAccountGuardOverride`: mandatory `-AccountId` and `-Region`, `-Count` (1-100, default 1), optional `-ExpiresInMinutes` (1-1440), `-Reason`, `SupportsShouldProcess` (`High`). Throw `CHARAccountGuard.OverrideRequiresInteractive` in a non-interactive session. Replace an existing Override for the same pair. No AWS calls. Type name `CHAR.AccountGuardOverride`.
+  - [x] 5.2 `Grant-CHARAccountGuardOverride`: mandatory `-AccountId` and `-Region`, `-Count` (1-100, default 1), optional `-ExpiresInMinutes` (1-1440), `-Reason`, `SupportsShouldProcess` (`High`). Throw `CHARAccountGuard.OverrideRequiresInteractive` in a non-interactive session. Replace an existing Override for the same pair. No AWS calls. Type name `CHAR.AccountGuardOverride`.
     - _Requirements: 7.1-7.6, 7.15, 7.16, 7.19, 7.21-7.23, 7.25, 7.27_
-  - [ ] 5.3 `Get-CHARAccountGuardOverride` with `-AccountId` and `-Region` filters; remove expired ones first; return `AccountId`, `Region`, `Remaining`, `Granted`, `Expires`, `ExpiresInMinutes`, `Reason`.
+  - [x] 5.3 `Get-CHARAccountGuardOverride` with `-AccountId` and `-Region` filters; remove expired ones first; return `AccountId`, `Region`, `Remaining`, `Granted`, `Expires`, `ExpiresInMinutes`, `Reason`.
     - _Requirements: 7.17, 7.24, 7.26_
-  - [ ] 5.4 `Revoke-CHARAccountGuardOverride` (mandatory `-AccountId` and `-Region`; missing entry is a non-terminating `CHARAccountGuard.OverrideNotFound` error) and `Clear-CHARAccountGuardOverride` (optional `-AccountId`; no error when empty; works in a non-interactive session). Both `SupportsShouldProcess` (`Medium`).
+  - [x] 5.4 `Revoke-CHARAccountGuardOverride` (mandatory `-AccountId` and `-Region`; missing entry is a non-terminating `CHARAccountGuard.OverrideNotFound` error) and `Clear-CHARAccountGuardOverride` (optional `-AccountId`; no error when empty; works in a non-interactive session). Both `SupportsShouldProcess` (`Medium`).
     - _Requirements: 7.18, 7.18a, 7.18b_
-  - [ ] 5.5 Add the four functions to `Export-ModuleMember`, sorted.
+  - [x] 5.5 Add the four functions to `Export-ModuleMember`, sorted.
     - _Requirements: 9.3_
 
-- [ ] 6. Guard function
-  - [ ] 6.1 `Resolve-AccountGuardContext`: account from `Get-STSCallerIdentity @awsParams` (throw on failure); region from `-Region`, then the named profile via `CredentialProfileStoreChain.TryGetProfile` (fallback: read the `region` key of that profile in the AWS config file), then `AWS_REGION`, `AWS_DEFAULT_REGION`, `Get-DefaultAWSRegion`; `$null` when none.
+- [x] 6. Guard function
+  - [x] 6.1 `Resolve-AccountGuardContext`: account from `Get-STSCallerIdentity @awsParams` (throw on failure); region from `-Region`, then the named profile via `CredentialProfileStoreChain.TryGetProfile` (fallback: read the `region` key of that profile in the AWS config file), then `AWS_REGION`, `AWS_DEFAULT_REGION`, `Get-DefaultAWSRegion`; `$null` when none.
     - _Requirements: 3.1-3.8_
-  - [ ] 6.2 `Get-AccountGuardIdentity`: best-effort `Get-IAMAccountAlias` and `Get-ORGAccount` lookups, each in its own `try/catch` with a verbose message on failure; skip silently with `Get-Command` when a module is missing; never copy the email field; return a `CHAR.AccountGuardIdentity` object.
+  - [x] 6.2 `Get-AccountGuardIdentity`: best-effort `Get-IAMAccountAlias` and `Get-ORGAccount` lookups, each in its own `try/catch` with a verbose message on failure; skip silently with `Get-Command` when a module is missing; never copy the email field; return a `CHAR.AccountGuardIdentity` object.
     - _Requirements: 6.1-6.7, 6.12_
-  - [ ] 6.3 `Assert-CHARDestructiveOperationAllowed` with `-Operation`, `-AllowUnclassified`, `-PassThru`, and the eight AWS common parameters (`PSUsePSCredentialType` suppression with a justification). In `begin`: `Test-CHARAWSCmdlet` for `Get-STSCallerIdentity` and `New-AWSParamSplat`. Decision order: failed cache blocks; resolve context; match; allow `Development` and `Sandbox` with no Override check; for `Production` or Unclassified apply the Override path (decrement, warn, allow); otherwise gather Identity and block, or prompt with `ShouldContinue` when `-AllowUnclassified` (declined or non-interactive blocks; Production never prompts).
+  - [x] 6.3 `Assert-CHARDestructiveOperationAllowed` with `-Operation`, `-AllowUnclassified`, `-PassThru`, and the eight AWS common parameters (`PSUsePSCredentialType` suppression with a justification). In `begin`: `Test-CHARAWSCmdlet` for `Get-STSCallerIdentity` and `New-AWSParamSplat`. Decision order: failed cache blocks; resolve context; match; allow `Development` and `Sandbox` with no Override check; for `Production` or Unclassified apply the Override path (decrement, warn, allow); otherwise gather Identity and block, or prompt with `ShouldContinue` when `-AllowUnclassified` (declined or non-interactive blocks; Production never prompts).
     - _Requirements: 3.x, 4.1-4.9, 5.1-5.5, 6.7-6.11, 7.8-7.14, 7.20, 8.1-8.3_
-  - [ ] 6.4 Block errors: `ThrowTerminatingError` with ID `CHARAccountGuard.Blocked`, category `PermissionDenied`, `TargetObject` set to the Identity record (Unclassified) or the context record (Production). Message lists non-null Identity fields and the ready-to-run `Set-CHARAccountGuardEntry` command. `-PassThru` result type `CHAR.AccountGuardResult` with `AccountId`, `Region`, `Type`, `Matched`, `Allowed`, `OverrideUsed`, `OverrideRemaining`.
+  - [x] 6.4 Block errors: `ThrowTerminatingError` with ID `CHARAccountGuard.Blocked`, category `PermissionDenied`, `TargetObject` set to the Identity record (Unclassified) or the context record (Production). Message lists non-null Identity fields and the ready-to-run `Set-CHARAccountGuardEntry` command. `-PassThru` result type `CHAR.AccountGuardResult` with `AccountId`, `Region`, `Type`, `Matched`, `Allowed`, `OverrideUsed`, `OverrideRemaining`.
     - _Requirements: 4.2, 4.4, 4.6-4.9, 6.8, 6.9, 6.11, 7.11_
-  - [ ] 6.5 Add `Assert-CHARDestructiveOperationAllowed` to `Export-ModuleMember`, sorted. Include help examples for a script that calls the guard before a delete, for a `try/catch` on `CHARAccountGuard.Blocked`, and for an Override grant.
+  - [x] 6.5 Add `Assert-CHARDestructiveOperationAllowed` to `Export-ModuleMember`, sorted. Include help examples for a script that calls the guard before a delete, for a `try/catch` on `CHARAccountGuard.Blocked`, and for an Override grant.
     - _Requirements: 8.4, 9.5_
 
-- [ ] 7. Checkpoint: guard works
+- [x] 7. Checkpoint: guard works
   - Import from source and exercise the guard with mocked or stubbed AWS cmdlets by hand: Development allows, Production blocks, unknown blocks with Identity, Override passes and counts down.
   - Commit: `feat: Add account guard override and guard functions`
 
-- [ ] 8. Manifest and export gate
+- [x] 8. Manifest and export gate
   - Strip any signature block first: `./.vscode/Remove-SignatureBlock.ps1 ./src/CharlandCustomizations/CharlandCustomizations.psd1`.
   - Add `Public/AWS/AccountGuard/AccountGuard-Operations.psm1` to `NestedModules` in sorted order.
   - Add the eight function names to `FunctionsToExport`, sorted, one per line: `Assert-CHARDestructiveOperationAllowed`, `Clear-CHARAccountGuardOverride`, `Get-CHARAccountGuardEntry`, `Get-CHARAccountGuardOverride`, `Grant-CHARAccountGuardOverride`, `Remove-CHARAccountGuardEntry`, `Revoke-CHARAccountGuardOverride`, `Set-CHARAccountGuardEntry`.
@@ -82,32 +82,32 @@ Notes for every task:
   - Run `./Scripts/Test-ManifestCompliance.ps1` and fix any finding.
   - _Requirements: 9.2_
 
-- [ ] 9. Pester tests
+- [x] 9. Pester tests
   - Create `tests/Unit/AWS/AccountGuard-Operations.Tests.ps1` (Pester v5). Use `$TestDrive` and `CHAR_ACCOUNTGUARD_PATH`; stub then mock `Get-STSCallerIdentity`, `Get-IAMAccountAlias`, `Get-ORGAccount`, `Get-DefaultAWSRegion`; mock `Get-AccountGuardUtcNow` for expiry tests.
-  - [ ] 9.1 Validation and storage cases (Requirement 1, including invalid file, missing file, env override, no overwrite on a bad read).
-  - [ ] 9.2 Cache cases: loaded at import, Get does not read the file, write-then-cache order, failed write leaves the cache, `-Reload`, failed cache blocks the guard, Set clears failure, no global variable.
-  - [ ] 9.3 Maintenance cases (Requirement 2): list, filter, sort, add, replace, remove, missing remove, `-WhatIf`, pipeline, `-PassThru`.
-  - [ ] 9.4 Context cases (Requirement 3): region sources, STS failure, AWS common parameters reach STS.
-  - [ ] 9.5 Classify cases (Requirement 4): each type; exact `Production` over `*` `Development`; exact `Development` over `*` `Production`; case-insensitive region; error ID and category; `-PassThru` fields; `-Operation` in the message.
-  - [ ] 9.6 Confirm cases (Requirement 5): prompt, decline, non-interactive, Production with the switch.
-  - [ ] 9.7 Identity cases (Requirement 6): all fields, each lookup failing, missing module skipped with no install prompt, no lookups on a classified match, `TargetObject`, no email field, Set command in the message.
-  - [ ] 9.8 Override cases (Requirement 7): every item in the design's Override test row, including expiry, Clear, Revoke, non-interactive grant, and the guard having no override parameter.
-  - [ ] 9.9 Integration cases (Requirement 8): a script block that calls the guard before a mocked delete cmdlet; the delete does not run on a block; the guard runs under a caller's `-WhatIf`; check the `$ErrorActionPreference = 'Continue'` behavior and record the result in the help text.
+  - [x] 9.1 Validation and storage cases (Requirement 1, including invalid file, missing file, env override, no overwrite on a bad read).
+  - [x] 9.2 Cache cases: loaded at import, Get does not read the file, write-then-cache order, failed write leaves the cache, `-Reload`, failed cache blocks the guard, Set clears failure, no global variable.
+  - [x] 9.3 Maintenance cases (Requirement 2): list, filter, sort, add, replace, remove, missing remove, `-WhatIf`, pipeline, `-PassThru`.
+  - [x] 9.4 Context cases (Requirement 3): region sources, STS failure, AWS common parameters reach STS.
+  - [x] 9.5 Classify cases (Requirement 4): each type; exact `Production` over `*` `Development`; exact `Development` over `*` `Production`; case-insensitive region; error ID and category; `-PassThru` fields; `-Operation` in the message.
+  - [x] 9.6 Confirm cases (Requirement 5): prompt, decline, non-interactive, Production with the switch.
+  - [x] 9.7 Identity cases (Requirement 6): all fields, each lookup failing, missing module skipped with no install prompt, no lookups on a classified match, `TargetObject`, no email field, Set command in the message.
+  - [x] 9.8 Override cases (Requirement 7): every item in the design's Override test row, including expiry, Clear, Revoke, non-interactive grant, and the guard having no override parameter.
+  - [x] 9.9 Integration cases (Requirement 8): a script block that calls the guard before a mocked delete cmdlet; the delete does not run on a block; the guard runs under a caller's `-WhatIf`; check the `$ErrorActionPreference = 'Continue'` behavior and record the result in the help text.
   - _Requirements: 9.8_
 
-- [ ] 10. Quality gates
+- [x] 10. Quality gates
   - Run `Invoke-Pester -Path ./tests/Unit/AWS/AccountGuard-Operations.Tests.ps1 -Output Detailed` and fix failures.
   - Run `./Scripts/Test-CodeQuality.ps1` and `Invoke-ScriptAnalyzer -Path ./src/CharlandCustomizations/Public/AWS/AccountGuard -Recurse`; fix findings or add a justified suppression.
   - Run the help discoverability test in `tests/Unit/Help/`.
   - Note: the full suite has known failures on this host from the missing AWS.Tools modules, unrelated to this module. Report only this module's results.
   - _Requirements: 9.6, 9.7_
 
-- [ ] 11. Documentation
+- [x] 11. Documentation
   - Update `docs/QUICK-REFERENCE.md` (eight functions with one-line examples), `docs/CHANGELOG.md` (0.10.0), `docs/TEST-PLAN.md`, `docs/STRUCTURE.md`.
   - Update the README of `src/CharlandCustomizations/Public/AWS/` and of `tests/Unit/` if they list contents.
   - _Requirements: 9.9_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - Re-run the manifest gate, the module tests, and an import check: `Get-Command -Module CharlandCustomizations` lists the eight new functions.
   - Confirm every new commit is signed, then push the feature branch by name.
   - Commit: `feat: Add account guard module with registry, overrides and docs`
