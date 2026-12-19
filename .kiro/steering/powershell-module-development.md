@@ -59,6 +59,8 @@ It removes everything from `# SIG # Begin signature block` onward. There is also
 
 Scripts will be analyzed using PSScriptAnalyzer.
 
+Follow the shell-oriented implementation guidance in [ADR-010](../../docs/architecture-decisions/010-shell-oriented-powershell.md). Prefer native cmdlets, readable pipelines and loops, splatting, arrays, hashtables, and `[PSCustomObject]` output. Avoid `[Type]::new()`, routine `New-Object`, generic .NET collections, and class-based abstractions when PowerShell provides a clear equivalent. Localize and explain necessary .NET or SDK interactions that preserve correctness or documented performance requirements.
+
 - Avoid Write-Host, use Write-Output
 - Avoid trailing whitespace on lines
 - One function per `.ps1` file in `Public/` or `Private/`
