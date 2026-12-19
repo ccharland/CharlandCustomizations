@@ -12,7 +12,7 @@
 RootModule = 'CharlandCustomizations.psm1'
 
 # Version number of this module.
-ModuleVersion = '0.9.0'
+ModuleVersion = '0.10.0'
 
 # Supported PSEditions
 CompatiblePSEditions = 'Core'
@@ -81,6 +81,8 @@ NestedModules = @(
 
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
 FunctionsToExport = @(
+    'Assert-CHARDestructiveOperationAllowed',
+    'Clear-CHARAccountGuardOverride',
     'Clear-CHARAuthenticodeSignature',
     'Clear-CHARS3Bucket',
     'ConvertTo-CHARHashtable',
@@ -93,6 +95,8 @@ FunctionsToExport = @(
     'Find-CHAREC2MissingProcess',
     'Find-CHAREC2Process',
     'Find-CHAROpenSecurityGroup',
+    'Get-CHARAccountGuardEntry',
+    'Get-CHARAccountGuardOverride',
     'Get-CHARAccountListFromProfile',
     'Get-CHARACMCertificateInventory',
     'Get-CHARAllEC2Patch',
@@ -113,6 +117,7 @@ FunctionsToExport = @(
     'Get-CHARGlobalAuditReportItem',
     'Get-CHARIAMAuditList',
     'Get-CHARPrincipalPermission',
+    'Grant-CHARAccountGuardOverride',
     'Import-CHARPfxCertificateToACM',
     'Install-CHARGitHook',
     'Install-CHARProfilesFromSource',
@@ -122,8 +127,11 @@ FunctionsToExport = @(
     'Out-CHARAWSNetworkingComponent',
     'Out-CHARAWSSupportingInfo',
     'Out-CHARCFNStackInfo',
+    'Remove-CHARAccountGuardEntry',
     'Remove-CHARExpiredAWSProfile',
+    'Revoke-CHARAccountGuardOverride',
     'Search-CHARPolicyStatement',
+    'Set-CHARAccountGuardEntry',
     'Set-CHARAuthenticodeSignature',
     'Set-CHARAWSEnv',
     'Set-CHARAWSProfileWithMFA',
