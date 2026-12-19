@@ -1,0 +1,46 @@
+{
+  "decisions": [
+    {
+      "id": "unclassified-behavior",
+      "title": "What should the guard do when the account and region are not in the list?",
+      "options": [
+        "Block (fail closed), with an opt-in prompt via -AllowUnclassified",
+        "Block always, no prompt option",
+        "Allow with a warning"
+      ],
+      "recommended": "Block (fail closed), with an opt-in prompt via -AllowUnclassified",
+      "answer": "Block (fail closed), with an opt-in prompt via -AllowUnclassified"
+    },
+    {
+      "id": "types",
+      "title": "Which environment types should the registry accept?",
+      "options": [
+        "Production and Development only",
+        "Production, Development, Staging and Test (only Development allowed)",
+        "Production and Development, plus a user-defined Sandbox type that is also allowed"
+      ],
+      "recommended": "Production and Development only",
+      "answer": "Production and Development, plus a user-defined Sandbox type that is also allowed"
+    },
+    {
+      "id": "storage",
+      "title": "Where should the list be stored?",
+      "options": [
+        "JSON file in ~/.charlandcustomizations/account-guard.json (override by env var)",
+        "A variable only for the session, no file",
+        "Inside the existing AWS config file"
+      ],
+      "recommended": "JSON file in ~/.charlandcustomizations/account-guard.json (override by env var)",
+      "answer": "JSON file in ~/.charlandcustomizations/account-guard.json (override by env var)"
+    }
+  ],
+  "blocking": "Waiting for the user to approve tasks.md",
+  "context": {
+    "template": "Public/AWS/Config/Config-Operations.psm1 (nested module pattern)",
+    "phase": "tasks",
+    "approved": [
+      "requirements",
+      "design"
+    ]
+  }
+}
