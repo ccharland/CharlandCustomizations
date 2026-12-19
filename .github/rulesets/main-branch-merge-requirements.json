@@ -1,12 +1,13 @@
 {
-  "name": "Main Branch Merge Requirements",
+  "name": "Protected Branch Merge Requirements",
   "target": "branch",
   "enforcement": "active",
   "conditions": {
     "ref_name": {
       "exclude": [],
       "include": [
-        "refs/heads/main"
+        "refs/heads/main",
+        "refs/heads/develop"
       ]
     }
   },
@@ -54,6 +55,12 @@
           }
         ]
       }
+    },
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
     }
   ],
   "bypass_actors": []

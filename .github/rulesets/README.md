@@ -10,13 +10,19 @@ These files serve as documentation so the team can review, version-track, and re
 
 | File | Description |
 |------|-------------|
-| `Branch-Name-Ruleset.json` | Blocks branch creation unless the name uses one of the approved prefixes. Includes scoped AI-tool prefixes (`codex-code/`, `copilot-code/`, `kiro-code/`, `codex-infra/`, `copilot-infra/`, `kiro-infra/`) and bare AI-tool prefixes (`codex/`, `copilot/`, `kiro/`) for initial AI-generated branches that must be renamed before merge. The Dependabot GitHub App is exempt from this creation-only ruleset so it can create security-update branches. |
+| `Branch-Name-Ruleset.json` | Blocks branch creation unless the name is `main`, `develop`, or uses one of the approved prefixes. Includes scoped AI-tool prefixes (`codex-code/`, `copilot-code/`, `kiro-code/`, `codex-infra/`, `copilot-infra/`, `kiro-infra/`) and bare AI-tool prefixes (`codex/`, `copilot/`, `kiro/`) for initial AI-generated branches that must be renamed before merge. The Dependabot GitHub App is exempt from this creation-only ruleset so it can create security-update branches. |
 | `Block-Malformed-Tags.json` | Blocks tag creation outside the version, start, and feature tag namespaces. |
 | `Feature-Tag-Rules.json` | Makes `feature/*` tags immutable after creation. |
 | `protect-deployment-tags.json` | Protects version tags (`v*.*.*`) used to trigger module publishing. Requires GPG-signed tags, prevents force-pushes, and enforces that all PR quality gate checks have passed before a release tag is accepted. |
 | `Start-tag-rule.json` | Requires signed, immutable `start/v*.*.*` tags. |
-| `main-branch-merge-requirements.json` | Requires pull requests into `main` to pass all quality gate status checks before merge: Branch Path Policy, Pester Tests, PSScriptAnalyzer, Comment-Based Help, and Manifest Compliance. |
+| `main-branch-merge-requirements.json` | Blocks deletion and force pushes. Requires pull requests into `main` and `develop` to pass all quality gate status checks before merge: Branch Path Policy, Pester Tests, PSScriptAnalyzer, Comment-Based Help, and Manifest Compliance. |
 | `Log-RulesetSnapshot.ps1` | Helper script that logs current ruleset status and optional ruleset detail snapshots. |
+
+## Enabling develop
+
+Merge the signed policy script and workflow updates into `main` first. Update the existing branch naming rule to allow `develop`, then create `develop` from that updated `main`. Finally, update Main Branch Merge Requirements in place using the protected branch snapshot. It enforces checks even on branch creation.
+
+Use a merge commit to sync `main` into `develop` before promoting `develop` into `main` so the up-to-date check recognizes the shared history. Only these two same-repository PR directions can combine source and script changes. Publishing stays on the existing `publish/*` to `main` flow.
 
 ## Reimporting Rulesets
 
@@ -51,7 +57,7 @@ gh api /repos/ccharland/CharlandCustomizations/rulesets \
 
 ```bash
 gh api /repos/ccharland/CharlandCustomizations/rulesets \
-  --jq '.[] | select(.name == "Main Branch Merge Requirements") | {id: .id, name: .name, enforcement: .enforcement, target: .target}'
+  --jq '.[] | select(.name == "Protected Branch Merge Requirements") | {id: .id, name: .name, enforcement: .enforcement, target: .target}'
 ```
 
 ### Get full details for a specific ruleset ID
@@ -71,7 +77,7 @@ $rulesets | Select-Object id, name, target, enforcement | Format-Table -AutoSize
 
 ```bash
 gh api /repos/ccharland/CharlandCustomizations/rulesets \
-  --jq '.[] | select(.name == "Block Malformed Branch Names" or .name == "Main Branch Merge Requirements") | {name: .name, enforcement: .enforcement}'
+  --jq '.[] | select(.name == "Block Malformed Branch Names" or .name == "Protected Branch Merge Requirements") | {name: .name, enforcement: .enforcement}'
 ```
 
 ## Change Logging
