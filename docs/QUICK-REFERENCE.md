@@ -102,6 +102,30 @@ Clear-CHARS3Bucket -BucketName "my-bucket" -Region us-east-1
 Clear-CHARS3Bucket -BucketName "my-bucket" -Region us-east-1 -DeleteBucket
 ```
 
+### Account Guard (block destructive operations outside development)
+
+```powershell
+# Classify an account (Production, Development, or Sandbox). Use '*' for every region.
+Set-CHARAccountGuardEntry -AccountId 123456789012 -Region '*' -Type Production
+Set-CHARAccountGuardEntry -AccountId 123456789012 -Region us-west-2 -Type Development
+
+# List or remove entries. -Reload re-reads the file after an outside edit.
+Get-CHARAccountGuardEntry -Reload
+Remove-CHARAccountGuardEntry -AccountId 123456789012 -Region us-west-2
+
+# Put the guard before a destructive command in a script. It throws CHARAccountGuard.Blocked.
+$ErrorActionPreference = 'Stop'
+Assert-CHARDestructiveOperationAllowed -Operation 'Delete test stacks' -ProfileName team-dev
+
+# Allow one blocked call for 30 minutes without changing the registry (interactive only)
+Grant-CHARAccountGuardOverride -AccountId 123456789012 -Region us-east-1 -Count 1 -ExpiresInMinutes 30 -Reason 'Remove old stack'
+Get-CHARAccountGuardOverride
+Revoke-CHARAccountGuardOverride -AccountId 123456789012 -Region us-east-1
+Clear-CHARAccountGuardOverride
+```
+
+The registry is stored in `~/.charlandcustomizations/account-guard.json` (override with `CHAR_ACCOUNTGUARD_PATH`) and is loaded once when the module is imported.
+
 ### ACM Certificate Management
 
 ```powershell

@@ -9,6 +9,17 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied
 - Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
 
+## [1.1.0] - 2026-12-27
+### Added
+- Account Guard nested module, `Public/AWS/AccountGuard/AccountGuard-Operations.psm1`, with private helpers in `Private/AccountGuardPrivateFunctions.ps1`. A per-user registry of account, region, and type (`Production`, `Development`, `Sandbox`) stored in `~/.charlandcustomizations/account-guard.json` (override with `CHAR_ACCOUNTGUARD_PATH`) and loaded once at module import.
+- `Get-CHARAccountGuardEntry`, `Set-CHARAccountGuardEntry`, `Remove-CHARAccountGuardEntry` — maintain the registry.
+- `Assert-CHARDestructiveOperationAllowed` — call before a destructive operation; blocks (error ID `CHARAccountGuard.Blocked`) unless the current account and region are Development or Sandbox. Unknown accounts are blocked and the message shows the account alias, Organizations name, and caller to help classify them.
+- `Grant-CHARAccountGuardOverride`, `Get-CHARAccountGuardOverride`, `Revoke-CHARAccountGuardOverride`, `Clear-CHARAccountGuardOverride` — temporary, counted, optionally time-boxed overrides that live in session memory only and never change the registry.
+- Pester tests in `tests/Unit/AWS/AccountGuard-Operations.Tests.ps1`.
+- Kiro spec documents for the `create-a-powershell-module-to` feature.
+### Changed
+- Module manifest version bumped to `1.1.0`; `FunctionsToExport` expanded with 8 new functions (68 total exported functions).
+
 ## [0.9.0] - 2026-11-22
 ### Added
 - `Get-CHARPrincipalPermission` — audits the permissions of an IAM principal, with optional action and effect filters, in `IAM-Customizations.psm1`, backed by new private helpers in `Private/IAMPrivateFunctions.ps1` (#128)
