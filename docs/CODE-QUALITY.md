@@ -1,5 +1,9 @@
 # Code Quality
 
+## Shell-oriented PowerShell
+
+Follow [ADR-010](architecture-decisions/010-shell-oriented-powershell.md) when writing or reviewing module code. Prefer native PowerShell commands, data literals, pipelines, and readable control flow. Check that any direct .NET construction or specialized collection has a concrete API, correctness, or performance justification.
+
 ## PSScriptAnalyzer
 
 PSScriptAnalyzer is a static code checker for PowerShell that helps identify common issues and enforce best practices.
