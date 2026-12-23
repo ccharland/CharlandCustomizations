@@ -92,7 +92,9 @@ Do not squash or use "Rebase and merge" for this pull request. Both rewrite comm
 ### GitHub settings (owner)
 
 - `develop` ruleset: block deletion only. Do not block non-fast-forward pushes, because the rebase routine force-pushes `develop`.
-- `main` ruleset: turn off "Require linear history" so the merge commit is allowed.
+- Branch name ruleset (`Block Malformed Branch Names`): `refs/heads/develop` must be in its exclude list, or GitHub blocks creating `develop`. Reference copy: `.github/rulesets/Branch-Name-Ruleset.json`. Apply it before creating `develop`.
+- `main` ruleset: the reference copy allows merge commits. If the live ruleset requires linear history, turn that off so the merge commit is allowed.
+- `main` requires branches to be up to date (`strict_required_status_checks_policy`). Rebase `develop` onto `main` before opening the promotion pull request.
 
 ## Consequences
 
