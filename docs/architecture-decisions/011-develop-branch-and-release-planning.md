@@ -54,30 +54,35 @@ Repeat for the N+2 version.
 
 Order is fixed: `develop`, next-release branch, N+2 branch. Every commit must stay signed.
 
+Record a recovery point for every branch before you start, and bring each local branch level with its remote branch first. A fetch updates only the `origin/*` refs, so a stale local branch could drop commits that someone else pushed.
+
 ```bash
 git fetch origin
-git rev-parse HEAD                          # note this SHA; it is the undo point
+git rev-parse develop feature/release-X.Y.Z feature/release-X.Y.W   # note all three SHAs: the undo points
+
 git switch develop
+git merge --ff-only origin/develop    # fails if local has unpushed commits; stop and look
 git rebase origin/main
 git log --show-signature origin/main..HEAD  # every commit shows a good signature
 git push --force-with-lease origin develop
 
 git switch feature/release-X.Y.Z
+git merge --ff-only origin/feature/release-X.Y.Z
 git rebase develop
 git log --show-signature develop..HEAD
 git push --force-with-lease origin feature/release-X.Y.Z
 ```
 
-Repeat the second block for the N+2 branch. Announce the force push if a pull request is open.
+Repeat the second block for the N+2 branch (`feature/release-X.Y.W`). Announce the force push if a pull request is open.
 
 - Conflicts: fix the files, `git add`, `git rebase --continue`. Do not push until the signature listing is clean.
 - Unsigned commits: `git rebase --exec 'git commit --amend --no-edit -S' origin/main`.
-- Undo: `git reset --hard <noted SHA>` on the local branch, then `git push --force-with-lease` if already pushed.
+- Undo: on the affected branch, `git reset --hard <that branch's noted SHA>`, then `git push --force-with-lease` if already pushed.
 - Never use plain `--force`.
 
 ### Promote develop to main
 
-Open a pull request from `develop` into `main` and merge it with a **merge commit**.
+Open a pull request from `develop` into `main` and merge it with a **merge commit**. `Scripts/Test-BranchPathPolicy.ps1` accepts a same-repository pull request from `develop` into `main` (and `main` into `develop`) with mixed code and infrastructure paths, because every change on those branches was already reviewed on its own branch.
 
 ```bash
 gh pr create --base main --head develop --title "Release X.Y.Z" --body "Promote develop"
