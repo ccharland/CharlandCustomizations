@@ -94,7 +94,7 @@ Work on a feature branch. Sign every commit. Do not install modules system-wide,
   - Update the README of any directory whose files changed
   - _Requirements: 10.6_
 
-- [ ] 12. Commit
+- [x] 12. Commit
   - Commit with a signed commit and a message such as `Add Copy-CHARSSMDocument for cross-account SSM document copy`
   - Push the feature branch by name. Open no pull request unless asked
   - _Requirements: 10.2_
