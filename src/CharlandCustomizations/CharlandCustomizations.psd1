@@ -12,7 +12,7 @@
 RootModule = 'CharlandCustomizations.psm1'
 
 # Version number of this module.
-ModuleVersion = '0.9.0'
+ModuleVersion = '0.10.0'
 
 # Supported PSEditions
 CompatiblePSEditions = 'Core'
@@ -75,6 +75,7 @@ NestedModules = @(
     'Public/AWS/IAM/IAM-Customizations.psm1',
     'Public/AWS/Lambda/Lambda-Customizations.psm1',
     'Public/AWS/S3/S3Customizations.psm1',
+    'Public/AWS/SSM/SSM-Customizations.psm1',
     'Public/Git/GitCustomizations.psm1',
     'Public/PowerShell/PowerShell-Utilities.psm1'
 )
@@ -84,6 +85,7 @@ FunctionsToExport = @(
     'Clear-CHARAuthenticodeSignature',
     'Clear-CHARS3Bucket',
     'ConvertTo-CHARHashtable',
+    'Copy-CHARSSMDocument',
     'Edit-CHARCFTTEbsVolume',
     'Export-CHARPfxCertificatePem',
     'Find-CHARCFNStackError',

@@ -102,6 +102,23 @@ Clear-CHARS3Bucket -BucketName "my-bucket" -Region us-east-1
 Clear-CHARS3Bucket -BucketName "my-bucket" -Region us-east-1 -DeleteBucket
 ```
 
+### SSM Documents
+
+```powershell
+# Preview copying one SSM document to another account and region
+Copy-CHARSSMDocument -DocumentName 'MyDoc' -SourceProfile dev -SourceRegion us-east-1 `
+    -DestinationProfile prod -DestinationRegion us-west-2 -WhatIf
+
+# Copy every owned document whose name starts with Team-, all versions, with tags
+# (-Force adds a version when the document already exists in the destination)
+Copy-CHARSSMDocument -DocumentName 'Team-*' -DocumentVersion All -Force -IncludeTag `
+    -SourceProfile dev -SourceRegion us-east-1 -DestinationProfile prod -DestinationRegion us-west-2
+
+# Copy a specific version under a new name
+Copy-CHARSSMDocument -DocumentName 'MyDoc' -DocumentVersion 3 -NewDocumentName 'MyDoc-v3' `
+    -SourceProfile dev -SourceRegion us-east-1 -DestinationProfile prod -DestinationRegion us-east-1
+```
+
 ### ACM Certificate Management
 
 ```powershell
