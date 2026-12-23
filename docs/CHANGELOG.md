@@ -9,6 +9,14 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied
 - Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
 
+## [1.1.0] - 2026-12-27
+### Added
+- `Copy-CHARSSMDocument` — copies AWS Systems Manager documents between accounts and regions in the new `SSM-Customizations.psm1` nested module, backed by private helpers in `Private/SSMPrivateFunctions.ps1`. `DocumentName` accepts wildcards, `-DocumentVersion` accepts a number, `$DEFAULT`, `$LATEST` or `All`, `-Force` adds a version to an existing destination document, and `-IncludeTag` and `-IncludePermission` copy tags and sharing. Supports `-WhatIf`.
+- Pester tests for `Copy-CHARSSMDocument` and manifest assertions for the SSM nested module
+- Kiro spec documents for the `charlandcustomizations-create-a-powershell-modul` feature
+### Changed
+- Module manifest version bumped to `1.1.0`; `FunctionsToExport` expanded with 1 new function (61 total exported functions)
+
 ## [0.9.0] - 2026-11-22
 ### Added
 - `Get-CHARPrincipalPermission` — audits the permissions of an IAM principal, with optional action and effect filters, in `IAM-Customizations.psm1`, backed by new private helpers in `Private/IAMPrivateFunctions.ps1` (#128)
