@@ -29,6 +29,7 @@ Each ADR follows a lightweight template:
 | [008](008-publish-branch-for-release-prep.md) | Publish branch for release preparation | Accepted | 2026-07-04 |
 | [009](009-newcomer-friendly-design-choices.md) | Newcomer-friendly design choices | Accepted | 2026-08-28 |
 | [010](010-shell-oriented-powershell.md) | Shell-oriented PowerShell development | Accepted | 2026-12-19 |
+| [011](011-develop-branch-and-release-planning.md) | Develop branch and release planning branches | Accepted | 2026-12-23 |
 
 ## Creating a New ADR
 

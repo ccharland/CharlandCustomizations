@@ -41,6 +41,16 @@ Invoke-Pester -Path ./tests -Output Detailed
 
 ## Branching Strategy
 
+### Target Branch
+
+| Change | Branch from and target |
+|--------|------------------------|
+| Planned release work (`feature/release-X.Y.Z` and other feature work for a later release) | `develop` |
+| Workflow or check changes to test first (`ci/*`) | `develop` |
+| Hotfixes, `publish/*`, Dependabot | `main` |
+
+`develop` reaches `main` through a pull request merged with a merge commit. See [ADR-011](docs/architecture-decisions/011-develop-branch-and-release-planning.md) for the rebase routine.
+
 ### Branch Naming
 
 All branches must use an approved prefix. The pre-commit hook and CI will reject commits on unrecognized branches.

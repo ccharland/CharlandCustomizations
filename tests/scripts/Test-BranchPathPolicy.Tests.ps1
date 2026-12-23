@@ -8,21 +8,49 @@ BeforeAll {
 
             [Parameter(Mandatory)]
             [AllowEmptyCollection()]
-            [string[]]$ChangedPath
+            [string[]]$ChangedPath,
+
+            [string]$TargetBranch
         )
 
         # Invoke via -Command (not -File) so a multi-element $ChangedPath array binds to the
         # [string[]] parameter correctly. `pwsh -File` splits arrays into stray positional
         # args, which breaks any test that passes more than one changed path.
         $null = & pwsh -NoProfile -ExecutionPolicy Bypass -Command {
-            param($ScriptPath, $BranchName, $ChangedPath)
-            & $ScriptPath -BranchName $BranchName -ChangedPath $ChangedPath
-        } -args $script:ScriptPath, $BranchName, $ChangedPath 2>&1
+            param($ScriptPath, $BranchName, $ChangedPath, $TargetBranch)
+            & $ScriptPath -BranchName $BranchName -ChangedPath $ChangedPath -TargetBranch $TargetBranch
+        } -args $script:ScriptPath, $BranchName, $ChangedPath, $TargetBranch 2>&1
         return $LASTEXITCODE
     }
 }
 
 Describe 'Test-BranchPathPolicy' -Tag 'Unit' {
+
+    Context 'Protected branch synchronization' {
+        It 'Checks <Source> into <Target> with mixed code and infrastructure paths' -ForEach @(
+            @{ Source = 'main'; Target = 'develop'; Expected = 0 }
+            @{ Source = 'develop'; Target = 'main'; Expected = 0 }
+            @{ Source = 'develop'; Target = ''; Expected = 1 }
+            @{ Source = 'main'; Target = ''; Expected = 1 }
+            @{ Source = 'develop'; Target = 'develop'; Expected = 1 }
+            @{ Source = 'main'; Target = 'feature/example'; Expected = 1 }
+            @{ Source = 'develop/fix'; Target = 'main'; Expected = 1 }
+            @{ Source = 'Develop'; Target = 'main'; Expected = 1 }
+            @{ Source = 'main'; Target = 'Develop'; Expected = 1 }
+            @{ Source = 'feature/account-guard'; Target = 'develop'; Expected = 1 }
+            @{ Source = 'infra/example'; Target = 'develop'; Expected = 1 }
+        ) {
+            $paths = @('src/Module.psm1', 'Scripts/example.ps1')
+            Invoke-BranchPolicyScript -BranchName $Source -TargetBranch $Target -ChangedPath $paths |
+                Should -Be $Expected
+        }
+
+        It 'Allows account guard source changes into develop' {
+            Invoke-BranchPolicyScript -BranchName 'feature/account-guard' -TargetBranch 'develop' -ChangedPath @(
+                'src/CharlandCustomizations/Public/AWS/AccountGuard/AccountGuard-Operations.psm1'
+            ) | Should -Be 0
+        }
+    }
 
     Context 'Branch name format validation' {
 

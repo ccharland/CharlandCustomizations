@@ -301,6 +301,17 @@ Get-FileHash build/packages/CharlandCustomizations-0.3.0.zip -Algorithm SHA256
 # Compare with .sha256 file
 ```
 
+## Release Flow with Develop
+
+Planned release work flows through `develop` (see [ADR-011](architecture-decisions/011-develop-branch-and-release-planning.md)):
+
+1. Work for a planned release is built on `feature/release-X.Y.Z`, branched from `develop`, and merged to `develop` by pull request.
+2. A pull request from `develop` into `main` is merged with a merge commit (never squash or "Rebase and merge").
+3. A `publish/vX.Y.Z` branch off `main` bumps the version, updates the changelog and re-signs files, as described above.
+4. After the tag, rebase `develop`, then the open release branches, onto `main`. Every commit stays signed.
+
+Hotfixes and Dependabot updates go straight to `main` and reach `develop` through that rebase.
+
 ## Troubleshooting
 
 ### Build Directory Not Created
