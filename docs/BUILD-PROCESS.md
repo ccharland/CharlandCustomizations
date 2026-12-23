@@ -303,7 +303,7 @@ Get-FileHash build/packages/CharlandCustomizations-0.3.0.zip -Algorithm SHA256
 
 ## Release Flow with Develop
 
-Planned release work flows through `develop` (see [ADR-010](architecture-decisions/010-develop-branch-and-release-planning.md)):
+Planned release work flows through `develop` (see [ADR-011](architecture-decisions/011-develop-branch-and-release-planning.md)):
 
 1. Work for a planned release is built on `feature/release-X.Y.Z`, branched from `develop`, and merged to `develop` by pull request.
 2. A pull request from `develop` into `main` is merged with a merge commit (never squash or "Rebase and merge").

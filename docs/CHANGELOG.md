@@ -6,7 +6,7 @@ All notable changes to the CharlandCustomizations module will be documented in t
 ### Infrastructure
 - Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
 - `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
-- Added ADR-010 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
+- Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
 
 ## [0.9.0] - 2026-11-22
 ### Added
