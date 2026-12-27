@@ -415,6 +415,61 @@ Describe 'Copy-CHARSSMDocument' -Tag 'Unit' {
         }
     }
 
+    Context 'Review fixes' {
+        It 'Rejects NewDocumentName for several names before any write' {
+            Add-SsmDoc -Store $store -Side src -Name 'A' -Content 'a'
+            Add-SsmDoc -Store $store -Side src -Name 'B' -Content 'b'
+            { Copy-CHARSSMDocument -DocumentName 'A', 'B' -NewDocumentName 'X' -Force -SourceProfile src -SourceRegion us-east-1 -DestinationProfile dest -DestinationRegion us-west-2 } |
+                Should -Throw '*matched 2 documents*'
+            Should -Invoke New-SSMDocument -ModuleName 'SSM-Customizations' -Times 0 -Exactly
+            Should -Invoke Update-SSMDocument -ModuleName 'SSM-Customizations' -Times 0 -Exactly
+        }
+
+        It 'Rejects NewDocumentName for several pipeline names before any write' {
+            Add-SsmDoc -Store $store -Side src -Name 'A' -Content 'a'
+            Add-SsmDoc -Store $store -Side src -Name 'B' -Content 'b'
+            { 'A', 'B' | Copy-CHARSSMDocument -NewDocumentName 'X' -Force -SourceProfile src -SourceRegion us-east-1 -DestinationProfile dest -DestinationRegion us-west-2 } |
+                Should -Throw '*matched 2 documents*'
+            Should -Invoke New-SSMDocument -ModuleName 'SSM-Customizations' -Times 0 -Exactly
+        }
+
+        It 'Marks the result Failed when setting the default version fails' {
+            Add-SsmDoc -Store $store -Side src -Name 'Doc1' -Content 'new content'
+            Add-SsmDoc -Store $store -Side dest -Name 'Doc1' -Content 'old content'
+            Mock Update-SSMDocumentDefaultVersion { throw 'AccessDenied' } -ModuleName 'SSM-Customizations'
+            $r = @(Invoke-SsmCopy @{ DocumentName = 'Doc1'; Force = $true })
+            $r[0].Action | Should -Be 'Failed'
+            $r[0].DestinationVersion | Should -Be '2'
+            $r[0].Message | Should -Match 'Could not set the default version'
+        }
+
+        It 'Copies a document whose attachment collection is null' {
+            Add-SsmDoc -Store $store -Side src -Name 'Doc1' -Content 'a'
+            Mock Get-SSMDocumentDescription {
+                [PSCustomObject]@{ Name = $Name; Owner = '111111111111'; DefaultVersion = '1'; TargetType = ''; AttachmentsInformation = $null }
+            } -ModuleName 'SSM-Customizations'
+            $r = @(Invoke-SsmCopy @{ DocumentName = 'Doc1' })
+            $r[0].Action | Should -Be 'Created'
+        }
+
+        It 'Reports no sharing entries when the permission result is null' {
+            Add-SsmDoc -Store $store -Side src -Name 'Doc1' -Content 'a'
+            $r = @(Invoke-SsmCopy @{ DocumentName = 'Doc1'; IncludePermission = $true })
+            $r[0].Action | Should -Be 'Created'
+            $r[0].Message | Should -Match 'No sharing entries to copy'
+            Should -Invoke Edit-SSMDocumentPermission -ModuleName 'SSM-Customizations' -Times 0 -Exactly
+        }
+
+        It 'Shares with at most 20 accounts per call' {
+            Add-SsmDoc -Store $store -Side src -Name 'Doc1' -Content 'a'
+            $store.src.Perms['Doc1'] = @(1..45 | ForEach-Object { '3{0:D11}' -f $_ })
+            $r = @(Invoke-SsmCopy @{ DocumentName = 'Doc1'; IncludePermission = $true })
+            $r[0].Message | Should -Match 'Shared with 45 account'
+            Should -Invoke Edit-SSMDocumentPermission -ModuleName 'SSM-Customizations' -Times 3 -Exactly
+            Should -Invoke Edit-SSMDocumentPermission -ModuleName 'SSM-Customizations' -Times 0 -Exactly -ParameterFilter { @($AccountIdsToAdd).Count -gt 20 }
+        }
+    }
+
     Context 'WhatIf and pipeline' {
         It 'Makes no write call with -WhatIf' {
             Add-SsmDoc -Store $store -Side src -Name 'Doc1' -Content 'a'

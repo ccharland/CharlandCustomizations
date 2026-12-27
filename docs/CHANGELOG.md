@@ -12,6 +12,7 @@ All notable changes to the CharlandCustomizations module will be documented in t
 ## [1.1.0] - 2026-12-27
 ### Added
 - `Copy-CHARSSMDocument` — copies AWS Systems Manager documents between accounts and regions in the new `SSM-Customizations.psm1` nested module, backed by private helpers in `Private/SSMPrivateFunctions.ps1`. `DocumentName` accepts wildcards, `-DocumentVersion` accepts a number, `$DEFAULT`, `$LATEST` or `All`, `-Force` adds a version to an existing destination document, and `-IncludeTag` and `-IncludePermission` copy tags and sharing. Supports `-WhatIf`.
+- `Copy-CHARSSMDocument` reviews: `-NewDocumentName` is rejected before any write when the whole selection (including pipeline input) covers more than one document, a failure to set the default version marks the result Failed, a null attachment collection no longer counts as attachments, an unshared document reports "No sharing entries to copy", and `-IncludePermission` shares in batches of 20 accounts
 - Pester tests for `Copy-CHARSSMDocument` and manifest assertions for the SSM nested module
 - Kiro spec documents for the `charlandcustomizations-create-a-powershell-modul` feature
 ### Changed

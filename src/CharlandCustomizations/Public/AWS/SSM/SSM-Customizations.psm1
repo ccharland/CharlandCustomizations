@@ -178,6 +178,7 @@ function Copy-CHARSSMDocument {
             DestinationRegion    = $DestinationRegion
         }
 
+        $pendingName = @()
         $sameTarget = ($sourceAccountId -eq $destinationAccountId) -and ($SourceRegion -eq $DestinationRegion)
         if ($sameTarget -and -not $NewDocumentName) {
             throw "Source and destination are the same account ($sourceAccountId) and region ($SourceRegion). Use -NewDocumentName to copy within one account and region."
@@ -185,13 +186,35 @@ function Copy-CHARSSMDocument {
     }
 
     process {
-        foreach ($requestedName in $DocumentName) {
+        # Buffer pipeline input so the whole selection is validated before anything is written.
+        $pendingName += @($DocumentName)
+    }
+
+    end {
+        $selections = @()
+        foreach ($pendingItem in @($pendingName | Select-Object -Unique)) {
             try {
-                $names = @(Resolve-SSMDocumentSelection -Name $requestedName -AwsParam $sourceParam)
+                $selections += , @{ Requested = $pendingItem; Names = @(Resolve-SSMDocumentSelection -Name $pendingItem -AwsParam $sourceParam); Error = '' }
             }
             catch {
-                Write-Error "Could not list documents in '$SourceProfile' ($SourceRegion): $($_.Exception.Message)"
-                ConvertTo-SSMCopyResult -Context $context -DocumentName $requestedName -NewDocumentName $requestedName -Action 'Failed' -Message $_.Exception.Message
+                $selections += , @{ Requested = $pendingItem; Names = @(); Error = $_.Exception.Message }
+            }
+        }
+
+        if ($NewDocumentName) {
+            $selectedCount = 0
+            foreach ($selection in $selections) { $selectedCount += [Math]::Max(1, $selection.Names.Count) }
+            if ($selectedCount -gt 1) {
+                throw "-NewDocumentName can be used only when one document is selected, but the selection matched $selectedCount documents."
+            }
+        }
+
+        foreach ($selection in $selections) {
+            $requestedName = $selection.Requested
+            $names = $selection.Names
+            if ($selection.Error) {
+                Write-Error "Could not list documents in '$SourceProfile' ($SourceRegion): $($selection.Error)"
+                ConvertTo-SSMCopyResult -Context $context -DocumentName $requestedName -NewDocumentName $requestedName -Action 'Failed' -Message $selection.Error
                 continue
             }
 
@@ -200,9 +223,6 @@ function Copy-CHARSSMDocument {
                 Write-Error $message
                 ConvertTo-SSMCopyResult -Context $context -DocumentName $requestedName -NewDocumentName $requestedName -Action 'Failed' -Message $message
                 continue
-            }
-            if ($NewDocumentName -and $names.Count -gt 1) {
-                throw "-NewDocumentName can be used only when one document is selected, but '$requestedName' matched $($names.Count) documents."
             }
             if ($names.Count -gt 1) {
                 Write-Verbose "'$requestedName' matched $($names.Count) documents."
@@ -286,6 +306,10 @@ function Copy-CHARSSMDocument {
                             }
                             catch {
                                 $results[-1].Message += " Could not set the default version: $($_.Exception.Message)"
+                                # The copy is incomplete: mark the result for the intended default source version as Failed.
+                                $failedResult = @($results | Where-Object { $_.SourceVersion -eq $wantedSource })[0]
+                                if (-not $failedResult) { $failedResult = $results[-1] }
+                                $failedResult.Action = 'Failed'
                                 Write-Error "Could not set default version for '$destinationName': $($_.Exception.Message)"
                             }
                         }

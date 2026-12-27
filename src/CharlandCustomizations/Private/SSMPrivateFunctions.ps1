@@ -274,7 +274,7 @@ function Get-SSMSourceVersion {
             $problem = "Version status is '$($doc.Status)', not Active."
             $problemAction = 'Skipped'
         }
-        elseif (@($desc.AttachmentsInformation).Count -gt 0) {
+        elseif ($null -ne $desc.AttachmentsInformation -and @($desc.AttachmentsInformation).Count -gt 0) {
             $problem = 'Document has S3 attachments. Copying attachments is not supported.'
             $problemAction = 'Failed'
         }
@@ -613,7 +613,7 @@ function Copy-SSMDocumentPermission {
 
     $permission = Get-SSMDocumentPermission -Name $SourceName -PermissionType 'Share' @SourceParam -ErrorAction Stop
     # The AWS cmdlet returns the account ID list directly in some versions and a response object in others.
-    $accountIds = if ($permission.PSObject.Properties['AccountIds']) { @($permission.AccountIds) } else { @($permission) }
+    $accountIds = if ($null -eq $permission) { @() } elseif ($permission.PSObject.Properties['AccountIds']) { @($permission.AccountIds) } else { @($permission) }
     $accountIds = @($accountIds | Where-Object { $_ })
 
     if ($accountIds -contains $DestinationAccountId) {
@@ -624,7 +624,11 @@ function Copy-SSMDocumentPermission {
         return ' No sharing entries to copy.'
     }
     if ($Cmdlet.ShouldProcess($Target, 'Share document')) {
-        Edit-SSMDocumentPermission -Name $DestinationName -PermissionType 'Share' -AccountIdsToAdd $accountIds @DestinationParam -Force -ErrorAction Stop
+        # ModifyDocumentPermission accepts at most 20 AccountIdsToAdd per call.
+        for ($i = 0; $i -lt $accountIds.Count; $i += 20) {
+            $batch = @($accountIds[$i..([Math]::Min($i + 19, $accountIds.Count - 1))])
+            Edit-SSMDocumentPermission -Name $DestinationName -PermissionType 'Share' -AccountIdsToAdd $batch @DestinationParam -Force -ErrorAction Stop
+        }
         return " Shared with $($accountIds.Count) account(s)."
     }
     return " Would share with $($accountIds.Count) account(s)."
