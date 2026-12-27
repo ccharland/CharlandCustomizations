@@ -463,3 +463,64 @@ Summary:
   }
 ]
 Snapshot file: .github/rulesets/snapshots/rulesets-20260828-100257.json
+
+=== Ruleset log [manual] 2026-12-26T20:32:01.4853811-05:00 ===
+Summary:
+[
+  {
+    "id": 25517057,
+    "name": "Block Malformed Branch Names",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-10-20T21:05:24.45-04:00",
+    "updated_at": "2026-10-20T21:23:00.609-04:00"
+  },
+  {
+    "id": 21740140,
+    "name": "Block-Malformed-Tags",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-08-28T10:34:27.831-04:00",
+    "updated_at": "2026-08-28T10:34:27.862-04:00"
+  },
+  {
+    "id": 21740141,
+    "name": "Feature-Tag-Rules",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-08-28T10:34:28.309-04:00",
+    "updated_at": "2026-08-28T10:34:28.346-04:00"
+  },
+  {
+    "id": 21740145,
+    "name": "Main Branch Merge Requirements",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-08-28T10:34:30.133-04:00",
+    "updated_at": "2026-08-28T10:34:30.213-04:00"
+  },
+  {
+    "id": 21740142,
+    "name": "Protect-Deployment Tags",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-08-28T10:34:28.785-04:00",
+    "updated_at": "2026-08-28T10:34:28.928-04:00"
+  },
+  {
+    "id": 21740143,
+    "name": "Start-tag-rule",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-08-28T10:34:29.551-04:00",
+    "updated_at": "2026-08-28T10:34:29.62-04:00"
+  },
+  {
+    "id": 30285429,
+    "name": "main",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-22T22:08:06.844-05:00",
+    "updated_at": "2026-12-22T22:08:06.92-05:00"
+  }
+]
