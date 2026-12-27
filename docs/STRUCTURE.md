@@ -44,6 +44,7 @@ CharlandCustomizations/
 │           │   ├── CloudFormation/CloudFormation-TemplateProcessing.psm1
 │           │   ├── Config/Config-Operations.psm1
 │           │   ├── IAM/IAM-Customizations.psm1
+│           │   ├── KMS/KMS-Customizations.psm1
 │           │   ├── Lambda/Lambda-Customizations.psm1
 │           │   └── S3/S3Customizations.psm1
 │           ├── Git/
