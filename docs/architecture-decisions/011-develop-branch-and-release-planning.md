@@ -98,7 +98,7 @@ Do not squash or use "Rebase and merge" for this pull request. Both rewrite comm
 
 ### GitHub settings (owner)
 
-- `develop` ruleset: block deletion, require pull requests and the `Branch Path Policy` status check. Add the owner as a bypass actor, scoped to the rebase routine, because it force-pushes `develop`. Without the pull request rule, direct pushes to `develop` would reach `main` under the `develop` to `main` exemption in `Scripts/Test-BranchPathPolicy.ps1` without a checked pull request.
+- `develop` ruleset: block deletion, require pull requests and the `Branch Path Policy` status check. The bypass actor is the repository `admin` role, which only the owner (`ccharland`) holds. The owner force-pushes `develop` during the rebase routine. GitHub cannot limit a bypass to force-pushes, so the owner can also delete `develop` or push to it directly. This wider bypass is accepted because there is one admin. Revisit it if another admin is added. Without the pull request rule, direct pushes to `develop` would reach `main` under the `develop` to `main` exemption in `Scripts/Test-BranchPathPolicy.ps1` without a checked pull request.
 - Branch name ruleset (`Block Malformed Branch Names`): `refs/heads/develop` must be in its exclude list, or GitHub blocks creating `develop`. Reference copy: `.github/rulesets/Branch-Name-Ruleset.json`. Apply it before creating `develop`.
 - `main` ruleset: the reference copy allows merge commits. If the live ruleset requires linear history, turn that off so the merge commit is allowed.
 - `main` requires branches to be up to date (`strict_required_status_checks_policy`). Rebase `develop` onto `main` before opening the promotion pull request.
