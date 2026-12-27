@@ -3,6 +3,8 @@
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
 ## [Unreleased]
+### Breaking Changes
+- `Invoke-CHARScriptMultiRegionProfile` — `-SuppressEmptyResult` is now on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass `-SuppressEmptyResult:$false` to restore the old behavior. Error results are still emitted.
 ### Infrastructure
 - Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
 - `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
