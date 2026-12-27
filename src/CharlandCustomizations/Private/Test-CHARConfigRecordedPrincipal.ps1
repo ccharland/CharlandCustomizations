@@ -34,9 +34,12 @@ function Test-CHARConfigRecordedPrincipal {
 
         When the Config recorder is off, is not recording, or does not record the
         principal's resource type, the helper writes one warning per invocation (not
-        per principal), returns NotRecorded, and does not throw. IAM is a global
+        per principal or resource type), returns NotRecorded, and does not throw. IAM is a global
         service: Config records it only in Regions where global resource types are
         enabled, so pass the Region of that recorder in -Region.
+
+        If the Config lookup itself fails (for example access denied or throttling), the
+        helper warns with the principal and returns NotRecorded. The result is cached.
 
         Results are cached in the caller-owned -Cache hashtable, so a principal named
         in many policies is looked up once per caller invocation.
@@ -165,9 +168,14 @@ function Test-CHARConfigRecordedPrincipal {
                     continue
                 }
                 $group = $recorder.RecordingGroup
-                $recordsType = $group -and (
-                    ($group.AllSupported -and $group.IncludeGlobalResourceTypes) -or
-                    ($group.ResourceTypes -contains $resourceType))
+                # RecordingStrategy decides first; exclusions override the AllSupported flags.
+                $useOnly = "$($group.RecordingStrategy.UseOnly)"
+                $included = @($group.ResourceTypes | ForEach-Object { "$_" })
+                $excluded = @($group.ExclusionByResourceTypes.ResourceTypes | ForEach-Object { "$_" })
+                $recordsType = if (-not $group) { $false }
+                elseif ($useOnly -eq 'EXCLUSION_BY_RESOURCE_TYPES') { $excluded -notcontains $resourceType }
+                elseif ($useOnly -eq 'INCLUSION_BY_RESOURCE_TYPES') { $included -contains $resourceType }
+                else { ($group.AllSupported -and $group.IncludeGlobalResourceTypes) -or ($included -contains $resourceType) }
                 if ($recordsType) {
                     $recorderUsable = $true
                     break
@@ -179,7 +187,9 @@ function Test-CHARConfigRecordedPrincipal {
             $reason = "the recorder state could not be read: $_"
         }
 
-        if (-not $recorderUsable) {
+        # Recorder state is cached per resource type, but warn once per invocation.
+        if (-not $recorderUsable -and -not $Cache.ContainsKey('__recorderWarned')) {
+            $Cache['__recorderWarned'] = $true
             Write-Warning "AWS Config cannot answer for IAM principals ($reason). Results are unconfirmed: principals are reported as NotRecorded."
         }
         $Cache[$recorderKey] = $recorderUsable
@@ -190,7 +200,15 @@ function Test-CHARConfigRecordedPrincipal {
         return 'NotRecorded'
     }
 
-    $found = @(Get-CFGDiscoveredResource -ResourceType $resourceType -ResourceName $resourceName -IncludeDeletedResource $true @awsParams)
+    try {
+        $found = @(Get-CFGDiscoveredResource -ResourceType $resourceType -ResourceName $resourceName -IncludeDeletedResource $true @awsParams -ErrorAction Stop)
+    }
+    catch {
+        # Describe permissions can succeed while the lookup is denied or throttled.
+        Write-Warning "AWS Config lookup failed for $PrincipalArn ($_). The principal is reported as NotRecorded (unconfirmed)."
+        $Cache[$PrincipalArn] = 'NotRecorded'
+        return 'NotRecorded'
+    }
 
     $result = if ($found.Count -eq 0) {
         'NotRecorded'

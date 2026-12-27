@@ -48,8 +48,15 @@ function Find-CHARKMSKeyResource {
         A resource matches when its setting names the key by ARN, key ID, alias name, or
         alias ARN. Aliases are resolved from the key itself.
 
+        The credentials must belong to the account in the key ARN. The function checks
+        this with STS before scanning and throws on a mismatch; cross-account scanning is
+        not supported.
+
         If a service call fails or is denied, the function warns, continues with the
         other services, and ends with one warning that lists the skipped services.
+        A single S3 bucket that cannot be read is skipped with its own warning that
+        says the S3 results are incomplete; the other buckets are still scanned, and S3
+        is not listed among the skipped services.
         The S3 scan is the slowest: it makes one request per bucket in the account.
         Use -ServiceFilter to leave it out.
 
@@ -175,31 +182,38 @@ function Find-CHARKMSKeyResource {
         $services = if ($ServiceFilter) { @($ServiceFilter) } else { @($script:KMSUsageScanner.Keys) }
 
         # One representative cmdlet per AWS Tools service module, checked before any AWS call.
-        $probes = @('Get-KMSAliasList') + @($services | ForEach-Object { $script:KMSUsageScanner[$_].Probe })
+        $probes = @('Get-KMSAliasList', 'Get-STSCallerIdentity') + @($services | ForEach-Object { $script:KMSUsageScanner[$_].Probe })
         $probes | Test-CHARAWSCmdlet | Out-Null
 
         $awsParams = New-AWSParamSplat -BoundParameters $PSBoundParameters
+
+        # Scanners use the supplied credentials, so the key's account must be the credential account.
+        $credentialAccount = (Get-STSCallerIdentity @awsParams).Account
+        if ($credentialAccount -ne $account) {
+            throw "The key ARN is in account $account but the credentials belong to account $credentialAccount. Cross-account scanning is not supported."
+        }
     }
 
     process {
         # The same key can be named by ARN, bare ID, alias name, or alias ARN in a resource.
-        $matchSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        [void]$matchSet.Add($KeyArn)
-        [void]$matchSet.Add($keyId)
+        # A PowerShell hashtable is case-insensitive by default.
+        $matchSet = @{}
+        $matchSet[$KeyArn] = $true
+        $matchSet[$keyId] = $true
         foreach ($alias in @(Get-KMSAliasList -KeyId $keyId @awsParams)) {
-            [void]$matchSet.Add($alias.AliasName)
-            [void]$matchSet.Add("arn:${partition}:kms:${keyRegion}:${account}:$($alias.AliasName)")
+            $matchSet[$alias.AliasName] = $true
+            $matchSet["arn:${partition}:kms:${keyRegion}:${account}:$($alias.AliasName)"] = $true
         }
 
-        $skipped = [System.Collections.Generic.List[string]]::new()
+        $skipped = @()
         foreach ($service in $services) {
             Write-Verbose "Scanning $service for use of key $keyId"
             try {
-                $rows = @(& $script:KMSUsageScanner[$service].Scanner -AwsParams $awsParams -KeyRegion $keyRegion -Partition $partition -Account $account)
+                $rows = @(& $script:KMSUsageScanner[$service].Scanner -AwsParams $awsParams -KeyRegion $keyRegion -Partition $partition -Account $account -ErrorAction Stop)
             }
             catch {
                 Write-Warning "Skipping ${service}: $_"
-                $skipped.Add($service)
+                $skipped += $service
                 continue
             }
             foreach ($row in $rows) {
@@ -265,7 +279,7 @@ function Find-CHARKMSKeyPolicyDeletedPrincipal {
 
     .PARAMETER Region
         AWS Region of the keys. If -KeyArn is given and -Region is omitted, the Region from
-        the key ARN is used.
+        the key ARN is used. If both are given, they must match.
 
     .PARAMETER ProfileName
         AWS profile name. Optional.
@@ -362,8 +376,11 @@ function Find-CHARKMSKeyPolicyDeletedPrincipal {
     begin {
         @('Get-KMSKeyList', 'Get-CFGConfigurationRecorder', 'Get-STSCallerIdentity') | Test-CHARAWSCmdlet | Out-Null
 
-        if ($KeyArn -and -not $PSBoundParameters.ContainsKey('Region')) {
+        if ($KeyArn) {
             $null = $KeyArn -match '^arn:[^:]+:kms:(?<region>[^:]+):'
+            if ($PSBoundParameters.ContainsKey('Region') -and $Region -ne $Matches['region']) {
+                throw "The -Region value '$Region' does not match the Region in the key ARN '$($Matches['region'])'."
+            }
             $PSBoundParameters['Region'] = $Matches['region']
         }
         $awsParams = New-AWSParamSplat -BoundParameters $PSBoundParameters

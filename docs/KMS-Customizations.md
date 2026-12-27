@@ -21,11 +21,12 @@ Find-CHARKMSKeyResource -KeyArn 'arn:aws:kms:us-east-1:123456789012:key/1234abcd
 Find-CHARKMSKeyResource -KeyArn $arn -ServiceFilter EBS, RDS -ProfileName prod
 ```
 
-- Scans the Region and account of the key ARN. `-Region`, if given, must match.
+- Scans the Region and account of the key ARN. `-Region`, if given, must match. The credentials must belong to the key's account (checked with `sts:GetCallerIdentity`); a mismatch throws before any scan.
 - Services: `CloudWatchLogs`, `DynamoDB`, `EBS`, `EFS`, `Lambda`, `RDS`, `S3`, `SecretsManager`, `SNS`, `SQS`.
 - Reads resource-level configuration only. It never lists or reads objects, items, messages, or log events.
 - A resource matches when it names the key by ARN, key ID, alias name, or alias ARN.
 - A failing service gives a warning and the scan continues. A closing warning lists skipped services.
+- A bucket that cannot be read (for example a bucket policy that denies the audit role) gives its own warning saying S3 results are incomplete. The other buckets are still scanned, and S3 is not listed as skipped.
 - S3 is the slowest scan (one request per bucket). Leave it out with `-ServiceFilter`.
 - Services outside the list are not scanned.
 
@@ -38,7 +39,7 @@ Find-CHARKMSKeyPolicyDeletedPrincipal -Region us-east-1
 Find-CHARKMSKeyPolicyDeletedPrincipal -KeyArn $arn -ConfigRegion us-east-1
 ```
 
-Without `-KeyArn`, it checks every customer-managed key in the Region that is not pending deletion.
+Without `-KeyArn`, it checks every customer-managed key in the Region that is not pending deletion. With `-KeyArn`, `-Region`, if given, must match the key ARN's Region.
 
 Output type `AWS.KMS.KeyPolicyDeletedPrincipal`: `KeyArn`, `KeyAlias`, `Statement`, `Principal`, `RecorderStatus`, `Confidence`.
 
@@ -57,7 +58,8 @@ The gap comes from three causes:
 
 - The principal was deleted before Config started recording IAM.
 - Config never recorded it.
-- The recorder is off, or does not record IAM users and roles. The function then warns once and reports every Config-checked principal as `NotRecorded`.
+- The recorder is off, or does not record IAM users and roles. The function then warns once per run and reports every Config-checked principal as `NotRecorded`. A recorder using the exclusion strategy (`EXCLUSION_BY_RESOURCE_TYPES`) counts as recording IAM unless it excludes that type.
+- The Config lookup for a principal fails (for example access denied or throttling). The function warns with the principal and reports it as `NotRecorded`.
 
 How to shrink the gap:
 

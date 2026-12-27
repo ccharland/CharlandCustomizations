@@ -11,6 +11,7 @@ BeforeAll {
     $common = 'Region, ProfileName, AccessKey, SecretKey, SessionToken, Credential, ProfileLocation, EndpointUrl'
     $stubs = @{
         'Get-KMSAliasList'         = 'KeyId'
+        'Get-STSCallerIdentity'    = ''
         'Get-S3Bucket'             = ''
         'Get-S3BucketLocation'     = 'BucketName'
         'Get-S3BucketEncryption'   = 'BucketName'
@@ -31,11 +32,15 @@ BeforeAll {
         'Get-CWLLogGroup'          = ''
         'Get-EFSFileSystem'        = ''
     }
+    $script:createdStubs = @()
     foreach ($name in $stubs.Keys) {
         $specific = $stubs[$name]
         $paramList = if ($specific) { "$specific, $common" } else { $common }
         $names = ($paramList -split ',\s*') | ForEach-Object { "`$$_" }
-        Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create("param($($names -join ', '))"))
+        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
+            Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create("param($($names -join ', '))"))
+            $script:createdStubs += $name
+        }
     }
 
     Get-Module KMS-Customizations -All | Remove-Module -Force -ErrorAction SilentlyContinue
@@ -47,10 +52,18 @@ BeforeAll {
     $script:otherKeyArn = 'arn:aws:kms:us-east-1:123456789012:key/99999999-9999-9999-9999-999999999999'
 }
 
+AfterAll {
+    # Remove only the stubs this file created.
+    foreach ($name in $script:createdStubs) {
+        Remove-Item "function:global:$name" -ErrorAction SilentlyContinue
+    }
+}
+
 Describe 'Find-CHARKMSKeyResource' -Tag 'Unit' {
 
     BeforeEach {
         Mock Test-CHARAWSCmdlet { $true } -ModuleName 'KMS-Customizations'
+        Mock Get-STSCallerIdentity { [PSCustomObject]@{ Account = '123456789012' } } -ModuleName 'KMS-Customizations'
         Mock Get-KMSAliasList { [PSCustomObject]@{ AliasName = 'alias/app'; TargetKeyId = $script:keyId } } -ModuleName 'KMS-Customizations'
         # Every scanner returns nothing unless a test overrides it.
         Mock Get-S3Bucket { } -ModuleName 'KMS-Customizations'
@@ -160,7 +173,7 @@ Describe 'Find-CHARKMSKeyResource' -Tag 'Unit' {
 
         It 'Finds an SQS queue' {
             Mock Get-SQSQueue { 'https://sqs.us-east-1.amazonaws.com/123456789012/q1' } -ModuleName 'KMS-Customizations'
-            Mock Get-SQSQueueAttribute { [PSCustomObject]@{ KmsMasterKeyId = $script:keyId; QueueARN = 'arn:q1' } } -ModuleName 'KMS-Customizations'
+            Mock Get-SQSQueueAttribute { [PSCustomObject]@{ Attributes = @{ KmsMasterKeyId = $script:keyId; QueueArn = 'arn:q1' }; QueueARN = 'arn:q1' } } -ModuleName 'KMS-Customizations'
             $result = @(Find-CHARKMSKeyResource -KeyArn $script:keyArn -ServiceFilter SQS)
             $result.Count | Should -Be 1
             $result[0].ResourceArn | Should -Be 'arn:q1'
@@ -256,6 +269,36 @@ Describe 'Find-CHARKMSKeyResource' -Tag 'Unit' {
             ($warn -join ' ') | Should -Match 'Skipped services: RDS'
         }
 
+        It 'Treats a non-terminating scanner error as a skipped service' {
+            # A scanner that reports AccessDenied as a non-terminating error, as AWS cmdlets do.
+            # It honors the caller's -ErrorAction the way a real cmdlet would.
+            Mock Get-CHARKMSUsageRDS {
+                $action = if ($PesterBoundParameters.ContainsKey('ErrorAction')) { $PesterBoundParameters['ErrorAction'] } else { 'Continue' }
+                Write-Error 'AccessDenied' -ErrorAction $action
+            } -ModuleName 'KMS-Customizations'
+            $null = Find-CHARKMSKeyResource -KeyArn $script:keyArn -ServiceFilter RDS -WarningVariable warn 3>$null
+            ($warn -join ' ') | Should -Match 'Skipped services: RDS'
+        }
+
+        It 'Keeps rows from other buckets when one bucket fails, and says S3 is incomplete' {
+            Mock Get-S3Bucket { [PSCustomObject]@{ BucketName = 'bad' }; [PSCustomObject]@{ BucketName = 'good' } } -ModuleName 'KMS-Customizations'
+            Mock Get-S3BucketLocation { [PSCustomObject]@{ Value = 'us-east-1' } } -ModuleName 'KMS-Customizations'
+            Mock Get-S3BucketEncryption { throw 'AccessDenied' } -ModuleName 'KMS-Customizations' -ParameterFilter { $BucketName -eq 'bad' }
+            Mock Get-S3BucketEncryption {
+                [PSCustomObject]@{ ServerSideEncryptionRules = @([PSCustomObject]@{ ServerSideEncryptionByDefault = [PSCustomObject]@{ ServerSideEncryptionKeyManagementServiceKeyId = $script:keyArn } }) }
+            } -ModuleName 'KMS-Customizations' -ParameterFilter { $BucketName -eq 'good' }
+            $result = @(Find-CHARKMSKeyResource -KeyArn $script:keyArn -ServiceFilter S3 -WarningVariable warn 3>$null)
+            $result.Count | Should -Be 1
+            $result[0].ResourceId | Should -Be 'good'
+            ($warn -join ' ') | Should -Match 'S3 results are incomplete.*bad'
+        }
+
+        It 'Rejects credentials from a different account than the key before scanning' {
+            Mock Get-STSCallerIdentity { [PSCustomObject]@{ Account = '999999999999' } } -ModuleName 'KMS-Customizations'
+            { Find-CHARKMSKeyResource -KeyArn $script:keyArn } | Should -Throw '*999999999999*'
+            Should -Invoke Get-EC2Volume -ModuleName 'KMS-Customizations' -Times 0 -Exactly
+        }
+
         It 'Scans only the filtered services' {
             Find-CHARKMSKeyResource -KeyArn $script:keyArn -ServiceFilter EBS | Out-Null
             Should -Invoke Get-EC2Volume -ModuleName 'KMS-Customizations' -Times 1 -Exactly
@@ -289,7 +332,7 @@ Describe 'Find-CHARKMSKeyResource' -Tag 'Unit' {
             Mock Get-DDBTableList { 'orders' } -ModuleName 'KMS-Customizations'
             Mock Get-DDBTable { [PSCustomObject]@{ TableArn = 'arn:orders'; SSEDescription = $null } } -ModuleName 'KMS-Customizations'
             Mock Get-SQSQueue { 'https://sqs/q1' } -ModuleName 'KMS-Customizations'
-            Mock Get-SQSQueueAttribute { [PSCustomObject]@{ KmsMasterKeyId = $null; QueueARN = 'arn:q1' } } -ModuleName 'KMS-Customizations'
+            Mock Get-SQSQueueAttribute { [PSCustomObject]@{ Attributes = @{ QueueArn = 'arn:q1' }; QueueARN = 'arn:q1' } } -ModuleName 'KMS-Customizations'
             Find-CHARKMSKeyResource -KeyArn $script:keyArn | Out-Null
             Should -Invoke Get-S3Object -ModuleName 'KMS-Customizations' -Times 0 -Exactly
             Should -Invoke Get-DDBItem -ModuleName 'KMS-Customizations' -Times 0 -Exactly

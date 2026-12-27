@@ -17,10 +17,16 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - `Find-CHARKMSKeyPolicyDeletedPrincipal` — finds KMS key policies that reference deleted IAM principals, using the AWS Config recorder; `NotRecorded` results are marked `Unconfirmed` because a never-recorded principal cannot be told from a deleted one (#85)
 - Private helper `Test-CHARConfigRecordedPrincipal` — reusable check of whether Config recorded an IAM user or role and whether it was deleted (#85)
 - Private helper file `Private/KMSPrivateFunctions.ps1` with the per-service usage scanners (#85)
-- Pester tests for the KMS module and the Config helper (#85)
+- Pester tests for the KMS module, the usage scanners (`tests/src/Private/KMSPrivateFunctions.Tests.ps1`) and the Config helper (#85)
 - `docs/KMS-Customizations.md`
 ### Changed
 - Module manifest version bumped to `1.1.0`; `NestedModules` now includes `Public/AWS/KMS/KMS-Customizations.psm1`; `FunctionsToExport` expanded with 2 new functions (62 total exported functions)
+### Fixed
+- `Find-CHARKMSKeyResource` — the SQS scanner reads `KmsMasterKeyId` from the response's `Attributes` dictionary, so encrypted queues are found (#170)
+- `Find-CHARKMSKeyResource` — one unreadable S3 bucket now warns and the other buckets are still scanned (#170)
+- `Find-CHARKMSKeyResource` — non-terminating scanner errors now mark the service as skipped; credentials from another account than the key ARN are rejected before scanning (#170)
+- `Find-CHARKMSKeyPolicyDeletedPrincipal` — a `-Region` that differs from the key ARN's Region is rejected (#170)
+- `Test-CHARConfigRecordedPrincipal` — honors `RecordingStrategy` (exclusions override the AllSupported flags), warns about an unusable recorder once per invocation, and returns `NotRecorded` with a warning when the Config lookup fails (#170)
 ### Deferred
 - A "key last used" report. Its data source is undecided, so v1 ships without it.
 ## [0.9.0] - 2026-11-22

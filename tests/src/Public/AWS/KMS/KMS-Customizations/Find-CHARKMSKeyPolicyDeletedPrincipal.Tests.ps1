@@ -18,11 +18,15 @@ BeforeAll {
         'Get-CFGConfigurationRecorderStatus' = ''
         'Get-CFGDiscoveredResource'          = 'ResourceType, ResourceName, IncludeDeletedResource'
     }
+    $script:createdStubs = @()
     foreach ($name in $stubs.Keys) {
         $specific = $stubs[$name]
         $paramList = if ($specific) { "$specific, $common" } else { $common }
         $names = ($paramList -split ',\s*') | ForEach-Object { "`$$_" }
-        Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create("param($($names -join ', '))"))
+        if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
+            Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create("param($($names -join ', '))"))
+            $script:createdStubs += $name
+        }
     }
 
     Get-Module KMS-Customizations -All | Remove-Module -Force -ErrorAction SilentlyContinue
@@ -41,6 +45,13 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # Remove only the stubs this file created.
+    foreach ($name in $script:createdStubs) {
+        Remove-Item "function:global:$name" -ErrorAction SilentlyContinue
+    }
+}
+
 Describe 'Find-CHARKMSKeyPolicyDeletedPrincipal' -Tag 'Unit' {
 
     BeforeEach {
@@ -54,6 +65,11 @@ Describe 'Find-CHARKMSKeyPolicyDeletedPrincipal' -Tag 'Unit' {
     Context 'Parameter validation' {
         It 'Rejects a malformed key ARN' {
             { Find-CHARKMSKeyPolicyDeletedPrincipal -KeyArn 'nope' } | Should -Throw
+        }
+
+        It 'Rejects a -Region that differs from the Region in the key ARN before any AWS call' {
+            { Find-CHARKMSKeyPolicyDeletedPrincipal -KeyArn $script:keyArn -Region 'us-west-2' } | Should -Throw '*does not match*'
+            Should -Invoke Get-KMSKeyPolicy -ModuleName 'KMS-Customizations' -Times 0 -Exactly
         }
     }
 

@@ -9,18 +9,28 @@ BeforeAll {
     # Stub AWS cmdlets that are not installed locally so Pester can mock them.
     # Stubs declare the parameters the tests filter on and the AWS common ones that get splatted.
     $stubParams = 'param($Region, $ProfileName, $AccessKey, $SecretKey, $SessionToken, $Credential, $ProfileLocation, $EndpointUrl)'
+    $script:createdStubs = @()
     foreach ($name in 'Get-CFGConfigurationRecorder', 'Get-CFGConfigurationRecorderStatus') {
         if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
             Set-Item -Path "function:global:$name" -Value ([scriptblock]::Create($stubParams))
+            $script:createdStubs += $name
         }
     }
     if (-not (Get-Command Get-CFGDiscoveredResource -ErrorAction SilentlyContinue)) {
         Set-Item -Path 'function:global:Get-CFGDiscoveredResource' -Value ([scriptblock]::Create(
             'param($ResourceType, $ResourceName, $IncludeDeletedResource, $Region, $ProfileName, $AccessKey, $SecretKey, $SessionToken, $Credential, $ProfileLocation, $EndpointUrl)'))
+        $script:createdStubs += 'Get-CFGDiscoveredResource'
     }
     . "$PSScriptRoot/../../../src/CharlandCustomizations/Private/New-AWSParamSplat.ps1"
     . "$PSScriptRoot/../../../src/CharlandCustomizations/Public/Test-CHARAWSCmdlet.ps1"
     . "$PSScriptRoot/../../../src/CharlandCustomizations/Private/Test-CHARConfigRecordedPrincipal.ps1"
+}
+
+AfterAll {
+    # Remove only the stubs this file created.
+    foreach ($name in $script:createdStubs) {
+        Remove-Item "function:global:$name" -ErrorAction SilentlyContinue
+    }
 }
 
 Describe 'Test-CHARConfigRecordedPrincipal' -Tag 'Unit' {
@@ -149,6 +159,59 @@ Describe 'Test-CHARConfigRecordedPrincipal' -Tag 'Unit' {
         It 'Does not throw when the recorder state cannot be read' {
             Mock Get-CFGConfigurationRecorder { throw 'AccessDenied' }
             { Test-CHARConfigRecordedPrincipal -PrincipalArn $script:roleArn 3>$null } | Should -Not -Throw
+        }
+    }
+
+    Context 'Recording strategy' {
+        It 'Accepts an exclusion-by-resource-types recorder that does not exclude the type' {
+            Mock Get-CFGConfigurationRecorder {
+                [PSCustomObject]@{
+                    Name           = 'default'
+                    RecordingGroup = [PSCustomObject]@{
+                        AllSupported = $false; IncludeGlobalResourceTypes = $false; ResourceTypes = @()
+                        RecordingStrategy = [PSCustomObject]@{ UseOnly = 'EXCLUSION_BY_RESOURCE_TYPES' }
+                        ExclusionByResourceTypes = [PSCustomObject]@{ ResourceTypes = @('AWS::EC2::Instance') }
+                    }
+                }
+            }
+            Mock Get-CFGDiscoveredResource { [PSCustomObject]@{ ResourceName = 'MyRole'; ResourceDeletionTime = $null } }
+            Test-CHARConfigRecordedPrincipal -PrincipalArn $script:roleArn | Should -Be 'Active'
+        }
+
+        It 'Rejects an exclusion recorder that excludes the type, even with AllSupported flags set' {
+            Mock Get-CFGConfigurationRecorder {
+                [PSCustomObject]@{
+                    Name           = 'default'
+                    RecordingGroup = [PSCustomObject]@{
+                        AllSupported = $true; IncludeGlobalResourceTypes = $true; ResourceTypes = @()
+                        RecordingStrategy = [PSCustomObject]@{ UseOnly = 'EXCLUSION_BY_RESOURCE_TYPES' }
+                        ExclusionByResourceTypes = [PSCustomObject]@{ ResourceTypes = @('AWS::IAM::Role') }
+                    }
+                }
+            }
+            Test-CHARConfigRecordedPrincipal -PrincipalArn $script:roleArn 3>$null | Should -Be 'NotRecorded'
+            Should -Invoke Get-CFGDiscoveredResource -Times 0 -Exactly
+        }
+    }
+
+    Context 'Warnings and lookup failures' {
+        It 'Warns once per invocation when a role and a user share an unusable recorder' {
+            Mock Get-CFGConfigurationRecorderStatus { [PSCustomObject]@{ Name = 'default'; Recording = $false } }
+            $cache = @{}
+            $warnings = @()
+            Test-CHARConfigRecordedPrincipal -PrincipalArn 'arn:aws:iam::123456789012:role/A' -Cache $cache -WarningVariable +warnings 3>$null | Out-Null
+            Test-CHARConfigRecordedPrincipal -PrincipalArn 'arn:aws:iam::123456789012:user/B' -Cache $cache -WarningVariable +warnings 3>$null | Out-Null
+            $warnings.Count | Should -Be 1
+        }
+
+        It 'Warns with the principal, returns NotRecorded and caches it when the lookup fails' {
+            Mock Get-CFGDiscoveredResource { throw 'AccessDenied' }
+            $cache = @{}
+            $warnings = @()
+            $result = Test-CHARConfigRecordedPrincipal -PrincipalArn $script:roleArn -Cache $cache -WarningVariable +warnings 3>$null
+            $result | Should -Be 'NotRecorded'
+            "$warnings" | Should -BeLike "*$script:roleArn*"
+            $cache[$script:roleArn] | Should -Be 'NotRecorded'
         }
     }
 }

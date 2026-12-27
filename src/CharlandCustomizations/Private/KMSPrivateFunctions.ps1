@@ -43,7 +43,10 @@ function Get-CHARKMSUsageS3 {
                 "$_" -match 'ServerSideEncryptionConfigurationNotFoundError') {
                 continue
             }
-            throw
+            # One restricted bucket must not hide the others. The warning says S3 is incomplete
+            # because the caller's "Skipped services" summary only sees terminating failures.
+            Write-Warning "S3 results are incomplete: skipped bucket $($bucket.BucketName): $_"
+            continue
         }
         foreach ($rule in @($encryption.ServerSideEncryptionRules)) {
             $keyRef = $rule.ServerSideEncryptionByDefault.ServerSideEncryptionKeyManagementServiceKeyId
@@ -133,12 +136,14 @@ function Get-CHARKMSUsageSQS {
     param([hashtable]$AwsParams, [string]$KeyRegion, [string]$Partition, [string]$Account)
     foreach ($queueUrl in @(Get-SQSQueue @AwsParams)) {
         $attributes = Get-SQSQueueAttribute -QueueUrl $queueUrl -AttributeName 'KmsMasterKeyId', 'QueueArn' @AwsParams
-        if ($attributes.KmsMasterKeyId) {
+        # The key id exists only in the Attributes dictionary of the response.
+        $keyRef = $attributes.Attributes['KmsMasterKeyId']
+        if ($keyRef) {
             [PSCustomObject]@{
                 ResourceId   = $queueUrl
                 ResourceArn  = $attributes.QueueARN
                 ResourceType = 'AWS::SQS::Queue'
-                KeyReference = $attributes.KmsMasterKeyId
+                KeyReference = $keyRef
             }
         }
     }
