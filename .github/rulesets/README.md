@@ -15,7 +15,8 @@ These files serve as documentation so the team can review, version-track, and re
 | `Feature-Tag-Rules.json` | Makes `feature/*` tags immutable after creation. |
 | `protect-deployment-tags.json` | Protects version tags (`v*.*.*`) used to trigger module publishing. Requires GPG-signed tags, prevents force-pushes, and enforces that all PR quality gate checks have passed before a release tag is accepted. |
 | `Start-tag-rule.json` | Requires signed, immutable `start/v*.*.*` tags. |
-| `main-branch-merge-requirements.json` | Requires pull requests into `main` to pass all quality gate status checks before merge: Branch Path Policy, Pester Tests, PSScriptAnalyzer, Comment-Based Help, and Manifest Compliance. |
+| `main.json` | Protects `main`: blocks deletion and force pushes, requires signed commits, and requires pull requests (with resolved review threads) that pass all quality gate status checks: Branch Path Policy, Pester Tests, PSScriptAnalyzer, Comment-Based Help, and Manifest Compliance. |
+| `develop.json` | Protects `develop` (ADR-011): blocks deletion and requires pull requests that pass the Branch Path Policy status check. Repository admins can bypass so the owner can force-push `develop` during the rebase from `main`. Force pushes are allowed only through that bypass. |
 | `Log-RulesetSnapshot.ps1` | Helper script that logs current ruleset status and optional ruleset detail snapshots. |
 
 ## Reimporting Rulesets
@@ -29,7 +30,8 @@ for ruleset in \
   .github/rulesets/Feature-Tag-Rules.json \
   .github/rulesets/protect-deployment-tags.json \
   .github/rulesets/Start-tag-rule.json \
-  .github/rulesets/main-branch-merge-requirements.json
+  .github/rulesets/main.json \
+  .github/rulesets/develop.json
 do
   gh api --method POST /repos/ccharland/CharlandCustomizations/rulesets \
     --input "$ruleset"
@@ -51,7 +53,7 @@ gh api /repos/ccharland/CharlandCustomizations/rulesets \
 
 ```bash
 gh api /repos/ccharland/CharlandCustomizations/rulesets \
-  --jq '.[] | select(.name == "Main Branch Merge Requirements") | {id: .id, name: .name, enforcement: .enforcement, target: .target}'
+  --jq '.[] | select(.name == "main") | {id: .id, name: .name, enforcement: .enforcement, target: .target}'
 ```
 
 ### Get full details for a specific ruleset ID
@@ -71,7 +73,7 @@ $rulesets | Select-Object id, name, target, enforcement | Format-Table -AutoSize
 
 ```bash
 gh api /repos/ccharland/CharlandCustomizations/rulesets \
-  --jq '.[] | select(.name == "Block Malformed Branch Names" or .name == "Main Branch Merge Requirements") | {name: .name, enforcement: .enforcement}'
+  --jq '.[] | select(.name == "Block Malformed Branch Names" or .name == "main") | {name: .name, enforcement: .enforcement}'
 ```
 
 ## Change Logging
