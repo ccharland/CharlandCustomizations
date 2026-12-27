@@ -60,7 +60,10 @@ jobs:
           Write-Host "Branch: $branchName"
           Write-Host "Diff: $baseSha..$headSha"
 
-          $changedPaths = @(git diff --name-only --diff-filter=ACMRD $baseSha $headSha)
+          # Pull requests use the merge-base diff so changes that landed on the target
+          # after the branch was created are not counted against the PR.
+          $diffRange = if ($env:EVENT_NAME -eq 'pull_request') { "$baseSha...$headSha" } else { "$baseSha..$headSha" }
+          $changedPaths = @(git diff --name-only --diff-filter=ACMRD $diffRange)
 
           if ($LASTEXITCODE -ne 0) {
               throw "Unable to determine changed paths for $baseSha..$headSha."
