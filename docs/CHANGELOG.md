@@ -18,7 +18,11 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - Private helper `Test-CHARConfigRecordedPrincipal` — reusable check of whether Config recorded an IAM user or role and whether it was deleted (#85)
 - Private helper file `Private/KMSPrivateFunctions.ps1` with the per-service usage scanners (#85)
 - Pester tests for the KMS module, the usage scanners (`tests/src/Private/KMSPrivateFunctions.Tests.ps1`) and the Config helper (#85)
-- `docs/KMS-Customizations.md`
+- `docs/KMS-Customizations.md
+- `Copy-CHARSSMDocument` — copies AWS Systems Manager documents between accounts and regions in the new `SSM-Customizations.psm1` nested module, backed by private helpers in `Private/SSMPrivateFunctions.ps1`. `DocumentName` accepts wildcards, `-DocumentVersion` accepts a number, `$DEFAULT`, `$LATEST` or `All`, `-Force` adds a version to an existing destination document, and `-IncludeTag` and `-IncludePermission` copy tags and sharing. Supports `-WhatIf`.
+- `Copy-CHARSSMDocument` reviews: `-NewDocumentName` is rejected before any write when the whole selection (including pipeline input) covers more than one document, a failure to set the default version marks the result Failed, a null attachment collection no longer counts as attachments, an unshared document reports "No sharing entries to copy", and `-IncludePermission` shares in batches of 20 accounts
+- Pester tests for `Copy-CHARSSMDocument` and manifest assertions for the SSM nested module
+- Kiro spec documents for the `charlandcustomizations-create-a-powershell-module` feature
 ### Changed
 - Module manifest version bumped to `1.1.0`; `NestedModules` now includes `Public/AWS/KMS/KMS-Customizations.psm1`; `FunctionsToExport` expanded with 2 new functions (62 total exported functions)
 ### Fixed
@@ -29,6 +33,8 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - `Test-CHARConfigRecordedPrincipal` — honors `RecordingStrategy` (exclusions override the AllSupported flags), warns about an unusable recorder once per invocation, and returns `NotRecorded` with a warning when the Config lookup fails (#170)
 ### Deferred
 - A "key last used" report. Its data source is undecided, so v1 ships without it.
+
+
 ## [0.9.0] - 2026-11-22
 ### Added
 - `Get-CHARPrincipalPermission` — audits the permissions of an IAM principal, with optional action and effect filters, in `IAM-Customizations.psm1`, backed by new private helpers in `Private/IAMPrivateFunctions.ps1` (#128)
