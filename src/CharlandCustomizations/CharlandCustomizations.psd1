@@ -74,8 +74,10 @@ NestedModules = @(
     'Public/AWS/CloudFormation/CloudFormation-TemplateProcessing.psm1',
     'Public/AWS/Config/Config-Operations.psm1',
     'Public/AWS/IAM/IAM-Customizations.psm1',
+    'Public/AWS/KMS/KMS-Customizations.psm1',
     'Public/AWS/Lambda/Lambda-Customizations.psm1',
     'Public/AWS/S3/S3Customizations.psm1',
+    'Public/AWS/SSM/SSM-Customizations.psm1',
     'Public/Git/GitCustomizations.psm1',
     'Public/PowerShell/PowerShell-Utilities.psm1'
 )
@@ -87,6 +89,7 @@ FunctionsToExport = @(
     'Clear-CHARAuthenticodeSignature',
     'Clear-CHARS3Bucket',
     'ConvertTo-CHARHashtable',
+    'Copy-CHARSSMDocument',
     'Edit-CHARCFTTEbsVolume',
     'Export-CHARPfxCertificatePem',
     'Find-CHARCFNStackError',
@@ -95,6 +98,8 @@ FunctionsToExport = @(
     'Find-CHAREC2DBSG',
     'Find-CHAREC2MissingProcess',
     'Find-CHAREC2Process',
+    'Find-CHARKMSKeyPolicyDeletedPrincipal',
+    'Find-CHARKMSKeyResource',
     'Find-CHAROpenSecurityGroup',
     'Get-CHARAccountGuardEntry',
     'Get-CHARAccountGuardOverride',

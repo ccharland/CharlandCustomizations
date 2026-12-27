@@ -126,6 +126,23 @@ Clear-CHARAccountGuardOverride
 
 The registry is stored in `~/.charlandcustomizations/account-guard.json` (override with `CHAR_ACCOUNTGUARD_PATH`) and is loaded once when the module is imported.
 
+### SSM Documents
+
+```powershell
+# Preview copying one SSM document to another account and region
+Copy-CHARSSMDocument -DocumentName 'MyDoc' -SourceProfile dev -SourceRegion us-east-1 `
+    -DestinationProfile prod -DestinationRegion us-west-2 -WhatIf
+
+# Copy every owned document whose name starts with Team-, all versions, with tags
+# (-Force adds a version when the document already exists in the destination)
+Copy-CHARSSMDocument -DocumentName 'Team-*' -DocumentVersion All -Force -IncludeTag `
+    -SourceProfile dev -SourceRegion us-east-1 -DestinationProfile prod -DestinationRegion us-west-2
+
+# Copy a specific version under a new name
+Copy-CHARSSMDocument -DocumentName 'MyDoc' -DocumentVersion 3 -NewDocumentName 'MyDoc-v3' `
+    -SourceProfile dev -SourceRegion us-east-1 -DestinationProfile prod -DestinationRegion us-east-1
+```
+
 ### ACM Certificate Management
 
 ```powershell
@@ -161,6 +178,18 @@ Find-CHAREC2Process -InstanceId i-0123456789abcdef0 -LinuxProcess nginx -Region 
 # Report instances that are NOT running the given processes
 Find-CHAREC2MissingProcess -InstanceId i-0123456789abcdef0 -LinuxProcess nginx -Region us-east-1
 ```
+
+### KMS Auditing
+
+```powershell
+# List resources (S3, EBS, RDS, DynamoDB, SQS, SNS, Secrets Manager, Lambda, Logs, EFS) that use a key
+Find-CHARKMSKeyResource -KeyArn arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+
+# Find key policies that name deleted IAM principals (needs the AWS Config recorder for IAM)
+Find-CHARKMSKeyPolicyDeletedPrincipal -Region us-east-1 -ConfigRegion us-east-1
+```
+
+See [KMS-Customizations.md](KMS-Customizations.md) for the Config gap and required permissions.
 
 ### IP and Utility Helpers
 
