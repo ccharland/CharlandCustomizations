@@ -7,10 +7,8 @@
     workflow/infrastructure branches. Dependabot branches use an allow-list: they may only
     change requirements.txt and .github/workflows/, and every other path is blocked.
 
-    Used in workflows:
-        - .github/workflows/pr-quality-gate.yml
-        - .github/workflows/publish.yml
-    to enforce branch/path separation policy.
+    The branch-path-policy workflow permits mixed paths when synchronizing
+    main and develop within this repository.
 
     Test paths are separated by concern:
     - tests/src/  mirrors the source module and is owned by code branches
@@ -19,6 +17,8 @@
     Branch name to classify.
 .PARAMETER ChangedPath
     Changed repository-relative paths to validate.
+.PARAMETER TargetBranch
+    Destination of a same-repository pull request. Omit for forks and manual runs.
 .EXAMPLE
     ./Scripts/Test-BranchPathPolicy.ps1 -BranchName 'feature/add-audit' -ChangedPath @('src/CharlandCustomizations/Public/AWS/Audit/Audit-AWSAccount.psm1')
     # Passes: source changes are allowed on a normal code branch
@@ -65,7 +65,9 @@ param(
 
     [Parameter(Mandatory)]
     [AllowEmptyCollection()]
-    [string[]]$ChangedPath
+    [string[]]$ChangedPath,
+
+    [string]$TargetBranch
 )
 Set-StrictMode -Version 3
 $ErrorActionPreference = 'Stop'
@@ -244,6 +246,13 @@ $approvedBranchPrefixes = @(
 )
 
 
+# Both protected branches can contain previously reviewed code and infrastructure.
+if (($BranchName -ceq 'main' -and $TargetBranch -ceq 'develop') -or
+    ($BranchName -ceq 'develop' -and $TargetBranch -ceq 'main')) {
+    Write-Output "Branch path policy passed for '$BranchName' into '$TargetBranch'."
+    exit $script:SuccessExitCode
+}
+
 $normalizedBranchName = $BranchName.ToLowerInvariant()
 $matchingBranchPolicy = $approvedBranchPrefixes | Where-Object {
     $normalizedBranchName.StartsWith($_.BranchPrefix)
@@ -318,7 +327,7 @@ if ($blocksAllPaths -and $ChangedPath.Count -gt 0) {
 Branch path policy failed.
 
 Branch '$BranchName' is treated as a $branchType.
-This branch type may not merge into main with any changes.
+This branch type may not merge into a protected branch with any changes.
 
 Blocked changed paths:
 $($ChangedPath -join [Environment]::NewLine)
@@ -428,11 +437,12 @@ Split this work into a branch whose name matches the kind of change being made.
 
 Write-Output "Branch path policy passed for '$BranchName'."
 exit $script:SuccessExitCode
+
 # SIG # Begin signature block
 # MIIgzAYJKoZIhvcNAQcCoIIgvTCCILkCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDDjdkewRg6N1S2
-# 4lCTTFxJEuc3mqX9ZsIreQIWd6YH9KCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCWZC8RDC6ssV1I
+# HswmggCJBxZwi1Ah1rhf1ok7mpwxd6CCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
 # /xLZmv82guWnMAoGCCqGSM49BAMDMHwxCzAJBgNVBAYTAlVTMQ4wDAYDVQQIDAVU
 # ZXhhczEQMA4GA1UEBwwHSG91c3RvbjEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9u
 # MTEwLwYDVQQDDChTU0wuY29tIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkg
@@ -584,24 +594,24 @@ exit $script:SuccessExitCode
 # IENBIEVDQyBSMgIQUR3u8+0Mq1hXs5hyxM0vzzANBglghkgBZQMEAgEFAKCBhDAY
 # BgorBgEEAYI3AgEMMQowCKACgAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3
 # AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEi
-# BCAQoQHPOc2HJfy/lXjnTg6XYo2W1yG9KO0NYoF/W4j0EzALBgcqhkjOPQIBBQAE
-# aDBmAjEAkB/PRJIZBg1+HE3+vpRUa+tb5+hYxzbUQk5J3sZxZbas8ZlNzRJnNiCQ
-# MocRokxBAjEAk9n/wOE/3bBENFu0Etu4LBC1mtR8wsBLn8mF/CUae8svqnBO/NiY
-# 1mE33ke0wYfDoYIDIzCCAx8GCSqGSIb3DQEJBjGCAxAwggMMAgEBMGowVTELMAkG
+# BCB6t7FV063OTGJhvpR2O7BrUGd/cXcBlD1EyUjNq/KU6jALBgcqhkjOPQIBBQAE
+# aDBmAjEA63nwRj3kb08LodJt4TegMjRl+xfJJBrIAtAWdOg5IVFC57ZL97dFvIoD
+# J1MVJsprAjEA13RQBJdVP/tfEQ7knFGZPgZXWByj2ikI7Ix+QzUO/sHoy8jdE37G
+# asUae/TcWBuKoYIDIzCCAx8GCSqGSIb3DQEJBjGCAxAwggMMAgEBMGowVTELMAkG
 # A1UEBhMCR0IxGDAWBgNVBAoTD1NlY3RpZ28gTGltaXRlZDEsMCoGA1UEAxMjU2Vj
 # dGlnbyBQdWJsaWMgVGltZSBTdGFtcGluZyBDQSBSNDECEQDnTvJVsFBP+tum3/f8
 # i6MVMA0GCWCGSAFlAwQCAgUAoHkwGAYJKoZIhvcNAQkDMQsGCSqGSIb3DQEHATAc
-# BgkqhkiG9w0BCQUxDxcNMjYxMDI5MTcyMjEzWjA/BgkqhkiG9w0BCQQxMgQwso4d
-# NnoCvMRZxaBRZWfva83LaQRN08kvHMzNkYVAqk/wQaN9F/LhGbhUVhAR0TeiMA0G
-# CSqGSIb3DQEBAQUABIICAC3td/c5aFsb9QRd/2K1iIq3ru6IBKeivzPD7joIIP76
-# IPyhuf+pgEVWjbaPFWlr4oBWMYeVSuwHUpX9ipAFXr598gVjv/3N5gnXztf2kHW2
-# aHUXfrTeTF3A72MDNpFm37oPLUkKEgic36GxD2CHiyiDkWC3Q3diwQLqgk9nCEnj
-# 19cgQpKjZovtELiZbdsF4iASV8ahj7Rgd15MQEc/5vy74FuRCKJy5yuYJE0AB8Nj
-# Tb2Lsl2wU6KC2d67W8dB3aDhUd0RpKq/6HcypEsO6Wxbnq4TegVLnCLtIuvP/ecs
-# gYZlI3vpMx0c4lzUB4l4EbqTAa1lH28d+7YmptuBiLUp5OtDiDXws2W5Y7pnkzE1
-# E0D8q3LYMiUB52a5KvG5OJvFY1jsgZIyzkDK0U4qQilEJQNFPRuGBBc5r23jIFY2
-# R+rWGD2gHfv0euAkhwtarNDRRCE0/qgAfbYfhX49EBELGGmcUvYWdxpnpacVjqRK
-# ewB8t1x0i4jFcALGIlFR337Qqi7MjlvzimE22F/DbWaHdFZAEaw1czE79Z//vsUv
-# 78eHmAvpjnsEAmy1avTSPnRwtxFGg2za+XeKFa+W57SNm4w9p6AkPksWyOA734DS
-# rgz+gatSGhTtqxBwPIqwzwzyPZh+SIsj89fv7gdRqshB/GHZ8JiaJhkb4DGsaFZh
+# BgkqhkiG9w0BCQUxDxcNMjYxMjI3MDA0ODIwWjA/BgkqhkiG9w0BCQQxMgQwILdI
+# Q4EWe9FMnW8dkZxQXHNrwvHnzfQJayb/7yT2N2oV7byHywBQFBtr5+ouidmOMA0G
+# CSqGSIb3DQEBAQUABIICAHc5V+iGKDQN6ZqYwM9Q3Lo4xjVJ3mYAXpCAOtAw3noW
+# uJSFqik/V+/Q66GIv1pZ+LzykPBqCToQ0tqsBqFzlPc/ia0+hTTo2v5a73Uz8f6E
+# kZdZmjXb4FyEdsWhA3HCrG1g58KyRa6M6Mtw1Stu/bHDnTF7fOaYqX+yqEfa/a6m
+# 5H6txgLBFuQX9HT2ZpEusuT/DBPp8RSCZwQIB67OXqXizp5N4FiWH8kXvU1OvSLp
+# 3O4oDv44wHtEAbumeNgRuuGGlncM+fOBAEyLxu23MPQUK3UEww/weqxD9EgbcbGU
+# MRTKjm4ZwJXNEAyuycQtPxouwTrrPjXkYsxMbBRcwsR2jhmJbXZWbFdx3PeBgfh9
+# qc5EX7O66ffy7wy+l1Z1rMLTeaZmIu7ndDOKFV6J9UHEuu1LMBiV8e4rTbFOwPft
+# /0h+wA2NIYMMb8fzcVcqjAAYXqXTwyEdsHzYdhDNYh6K9POfyLnx0FqkCfcVsZFX
+# mcZns8qkGnxf6cM5wBaf0GAOS83oMqqYrGboAlLbJJ/PqTmWIfHhtgBOm9DRFbln
+# HLbk99V3JXIZOBv4h2HCZZLI6jMinFYwfrTQcOW7In6qxwIMIfnP1Z5m02zAL8JD
+# Cekz+GoBdnSGzHfOjiHuTLg2pPU0vMr+XolhFEBjc4vY9AMbH5E1LbGfSkExuYdp
 # SIG # End signature block

@@ -46,6 +46,8 @@ Domain-specific folders under `Public/AWS/` use `.psm1` files rather than indivi
 
 If you modify any signed files, clear the signature before editing and saving. I'll resign it when necessary.
 
+Do not comment on missing or invalid signatures in reviews, summaries or PR descriptions. Re-signing is a manual step I take when necessary.
+
 Use the existing helper to strip signatures — do not rewrite it or hand-roll a script:
 
 ```powershell
