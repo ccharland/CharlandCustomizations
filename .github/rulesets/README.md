@@ -16,7 +16,7 @@ These files serve as documentation so the team can review, version-track, and re
 | `protect-deployment-tags.json` | Protects version tags (`v*.*.*`) used to trigger module publishing. Requires GPG-signed tags, prevents force-pushes, and enforces that all PR quality gate checks have passed before a release tag is accepted. |
 | `Start-tag-rule.json` | Requires signed, immutable `start/v*.*.*` tags. |
 | `main.json` | Protects `main`: blocks deletion and force pushes, requires signed commits, and requires pull requests (with resolved review threads) that pass all quality gate status checks: Branch Path Policy, Pester Tests, PSScriptAnalyzer, Comment-Based Help, and Manifest Compliance. |
-| `develop.json` | Protects `develop` (ADR-011): blocks deletion and requires pull requests that pass the Branch Path Policy status check. Repository admins can bypass so the owner can force-push `develop` during the rebase from `main`. Force pushes are allowed only through that bypass. |
+| `develop.json` | Protects `develop` (ADR-011): blocks deletion and requires pull requests that pass the Branch Path Policy status check. The bypass actor is the repository `admin` role with `bypass_mode: always`. GitHub cannot scope a bypass to force-pushes, so the bypass also allows deleting `develop`, pushing to it directly and skipping the status check. This is accepted on purpose: the owner (`ccharland`) is the only admin of this repository and the only person who runs the rebase from `main`. Do not add other admins or collaborators with the admin role without revisiting this. |
 | `Log-RulesetSnapshot.ps1` | Helper script that logs current ruleset status and optional ruleset detail snapshots. |
 
 ## Reimporting Rulesets
