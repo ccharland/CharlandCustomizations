@@ -46,6 +46,8 @@ Domain-specific folders under `Public/AWS/` use `.psm1` files rather than indivi
 
 If you modify any signed files, clear the signature before editing and saving. I'll resign it when necessary.
 
+Do not comment on missing or invalid signatures in reviews, summaries or PR descriptions. Re-signing is a manual step I take when necessary.
+
 Use the existing helper to strip signatures — do not rewrite it or hand-roll a script:
 
 ```powershell
@@ -58,6 +60,8 @@ It removes everything from `# SIG # Begin signature block` onward. There is also
 ## Code Standards
 
 Scripts will be analyzed using PSScriptAnalyzer.
+
+Follow the shell-oriented implementation guidance in [ADR-010](../../docs/architecture-decisions/010-shell-oriented-powershell.md). Prefer native cmdlets, readable pipelines and loops, splatting, arrays, hashtables, and `[PSCustomObject]` output. Avoid `[Type]::new()`, routine `New-Object`, generic .NET collections, and class-based abstractions when PowerShell provides a clear equivalent. Localize and explain necessary .NET or SDK interactions that preserve correctness or documented performance requirements.
 
 - Avoid Write-Host, use Write-Output
 - Avoid trailing whitespace on lines

@@ -12,7 +12,7 @@
 RootModule = 'CharlandCustomizations.psm1'
 
 # Version number of this module.
-ModuleVersion = '0.9.0'
+ModuleVersion = '1.1.0'
 
 # Supported PSEditions
 CompatiblePSEditions = 'Core'
@@ -30,7 +30,7 @@ CompanyName = ''
 Copyright = '(c) Christopher Charland. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'Public PowerShell module and scripts for daily customization and automation tasks.'
+Description = 'AWS operations toolkit for PowerShell 7 — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows. Includes SSO credential helpers and security group auditing.'
 
 # Minimum version of the PowerShell engine required by this module
 PowerShellVersion = '7.2'
@@ -74,8 +74,10 @@ NestedModules = @(
     'Public/AWS/Config/Config-Operations.psm1',
     'Public/AWS/ELB/ELB-Customizations.psm1',
     'Public/AWS/IAM/IAM-Customizations.psm1',
+    'Public/AWS/KMS/KMS-Customizations.psm1',
     'Public/AWS/Lambda/Lambda-Customizations.psm1',
     'Public/AWS/S3/S3Customizations.psm1',
+    'Public/AWS/SSM/SSM-Customizations.psm1',
     'Public/Git/GitCustomizations.psm1',
     'Public/PowerShell/PowerShell-Utilities.psm1'
 )
@@ -85,12 +87,17 @@ FunctionsToExport = @(
     'Clear-CHARAuthenticodeSignature',
     'Clear-CHARS3Bucket',
     'ConvertTo-CHARHashtable',
+    'Copy-CHARSSMDocument',
     'Edit-CHARCFTTEbsVolume',
     'Export-CHARPfxCertificatePem',
     'Find-CHARCFNStackError',
     'Find-CHARDeletedPrincipalPolicy',
     'Find-CHARDeletedPrincipalRole',
     'Find-CHAREC2DBSG',
+    'Find-CHAREC2MissingProcess',
+    'Find-CHAREC2Process',
+    'Find-CHARKMSKeyPolicyDeletedPrincipal',
+    'Find-CHARKMSKeyResource',
     'Find-CHAROpenSecurityGroup',
     'Get-CHARAccountListFromProfile',
     'Get-CHARACMCertificateInventory',
@@ -171,11 +178,37 @@ PrivateData = @{
 
         # Tags applied to this module. These help with module discovery in online galleries.
         Tags = @(
-            'Automation',
+            'ACM',
+            'AmazonWebServices',
+            'Audit',
             'AWS',
+            'AWSConfig',
+            'CertificateInventory',
+            'CertificateManager',
+            'CFN',
             'CloudFormation',
+            'CloudOps',
+            'Compliance',
+            'DeletedPrincipals',
+            'DevOps',
+            'DriftDetection',
+            'EC2',
+            'IAM',
+            'IAMPolicyAudit',
+            'Lambda',
+            'MultiAccount',
+            'PatchCompliance',
             'PowerShell',
-            'Utilities'
+            'PowerShell7',
+            'PSCore',
+            'S3',
+            'SecurityAudit',
+            'SecurityGroups',
+            'SRE',
+            'SSM',
+            'SSOCredentials',
+            'StackDeployment',
+            'StackErrors'
         )
 
         # A URL to the license for this module.

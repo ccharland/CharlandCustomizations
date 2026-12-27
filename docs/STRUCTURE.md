@@ -25,7 +25,9 @@ CharlandCustomizations/
 │       ├── CharlandCustomizations.psm1  # Module loader
 │       ├── Private/                     # Internal helpers (not exported)
 │       │   ├── New-AWSParamSplat.ps1
-│       │   └── CFNPrivateFunctions.ps1
+│       │   ├── CFNPrivateFunctions.ps1
+│       │   ├── IAMPrivateFunctions.ps1
+│       │   └── Invoke-CHAREC2ProcessScan.ps1
 │       └── Public/                      # Exported functions
 │           ├── Clear-CHARAuthenticodeSignature.ps1
 │           ├── Get-CHARAWSRegionFromIp.ps1
@@ -42,6 +44,7 @@ CharlandCustomizations/
 │           │   ├── CloudFormation/CloudFormation-TemplateProcessing.psm1
 │           │   ├── Config/Config-Operations.psm1
 │           │   ├── IAM/IAM-Customizations.psm1
+│           │   ├── KMS/KMS-Customizations.psm1
 │           │   ├── Lambda/Lambda-Customizations.psm1
 │           │   └── S3/S3Customizations.psm1
 │           ├── Git/
