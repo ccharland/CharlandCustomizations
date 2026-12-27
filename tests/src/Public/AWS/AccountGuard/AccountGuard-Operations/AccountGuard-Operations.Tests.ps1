@@ -115,3 +115,290 @@ Describe 'AccountGuard-Operations' -Tag 'Unit' {
         (Get-Content $script:ModulePath -Raw) | Should -Not -Match 'Write-Host'
     }
 }
+
+Describe 'AccountGuard-Operations review regressions' -Tag 'Unit' {
+    BeforeAll {
+        if (-not ('CharAccountGuardTestHost' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Management.Automation;
+using System.Management.Automation.Host;
+public class CharAccountGuardTestUI : PSHostUserInterface {
+    public int Choice = 0;
+    public int Prompts = 0;
+    public override PSHostRawUserInterface RawUI { get { return null; } }
+    public override string ReadLine() { return ""; }
+    public override System.Security.SecureString ReadLineAsSecureString() { return new System.Security.SecureString(); }
+    public override void Write(string value) { }
+    public override void Write(ConsoleColor f, ConsoleColor b, string value) { }
+    public override void WriteLine(string value) { }
+    public override void WriteErrorLine(string value) { }
+    public override void WriteDebugLine(string message) { }
+    public override void WriteProgress(long sourceId, ProgressRecord record) { }
+    public override void WriteVerboseLine(string message) { }
+    public override void WriteWarningLine(string message) { }
+    public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) { return new Dictionary<string, PSObject>(); }
+    public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName) { return null; }
+    public override PSCredential PromptForCredential(string caption, string message, string userName, string targetName, PSCredentialTypes allowedCredentialTypes, PSCredentialUIOptions options) { return null; }
+    public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice) { Prompts++; return Choice; }
+}
+public class CharAccountGuardTestHost : PSHost {
+    public CharAccountGuardTestUI TestUI = new CharAccountGuardTestUI();
+    private Guid id = Guid.NewGuid();
+    public override string Name { get { return "CharAccountGuardTestHost"; } }
+    public override Version Version { get { return new Version(1, 0); } }
+    public override Guid InstanceId { get { return id; } }
+    public override PSHostUserInterface UI { get { return TestUI; } }
+    public override CultureInfo CurrentCulture { get { return CultureInfo.InvariantCulture; } }
+    public override CultureInfo CurrentUICulture { get { return CultureInfo.InvariantCulture; } }
+    public override void SetShouldExit(int exitCode) { }
+    public override void EnterNestedPrompt() { }
+    public override void ExitNestedPrompt() { }
+    public override void NotifyBeginApplication() { }
+    public override void NotifyEndApplication() { }
+}
+'@
+        }
+    }
+
+    BeforeEach {
+        $env:CHAR_ACCOUNTGUARD_PATH = Join-Path $TestDrive "rr-$([guid]::NewGuid().ToString('N')).json"
+        InModuleScope $script:ModuleName {
+            Initialize-AccountGuardCache
+            $script:AccountGuardOverrides.Clear()
+        }
+        Mock -ModuleName $script:ModuleName Get-STSCallerIdentity {
+            [pscustomobject]@{ Account = '111111111111'; Arn = 'arn:aws:sts::111111111111:assumed-role/Admin/me'; UserId = 'AROAEXAMPLE:me' }
+        }
+        Mock -ModuleName $script:ModuleName Get-IAMAccountAlias { 'team-dev' }
+        Mock -ModuleName $script:ModuleName Get-ORGAccount {
+            [pscustomobject]@{ Name = 'Team Dev'; Arn = 'arn:aws:organizations::999999999999:account/o-abc123/111111111111'; Email = 'secret@example.com' }
+        }
+        Mock -ModuleName $script:ModuleName Test-AccountGuardInteractive { $true }
+    }
+
+    Context 'detached copies' {
+        It 'does not let a changed Get result alter the guard decision' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
+            (Get-CHARAccountGuardEntry).Type = 'Development'
+            (Get-CHARAccountGuardEntry).Type | Should -Be 'Production'
+            { Assert-CHARDestructiveOperationAllowed -Region us-east-1 } | Should -Throw '*Production*'
+        }
+        It 'does not let a changed Set -PassThru result alter the cache' {
+            $e = Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -PassThru -Confirm:$false
+            $e.Type = 'Development'
+            (Get-CHARAccountGuardEntry).Type | Should -Be 'Production'
+        }
+        It 'returns a detached Matched entry and keeps null when unclassified' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -Confirm:$false
+            $r = Assert-CHARDestructiveOperationAllowed -Region us-east-1 -PassThru
+            $r.Matched.Type = 'Production'
+            (Get-CHARAccountGuardEntry).Type | Should -Be 'Development'
+            Mock -ModuleName $script:ModuleName Get-AccountGuardUtcNow { [datetime]::UtcNow }
+            Grant-CHARAccountGuardOverride -AccountId $Acct -Region eu-west-1 -Confirm:$false
+            (Assert-CHARDestructiveOperationAllowed -Region eu-west-1 -PassThru 3>$null).Matched | Should -BeNullOrEmpty
+        }
+        It 'returns a detached Matched entry when an Override is used' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
+            Grant-CHARAccountGuardOverride -AccountId $Acct -Region us-east-1 -Confirm:$false
+            $r = Assert-CHARDestructiveOperationAllowed -Region us-east-1 -PassThru 3>$null
+            $r.Matched.Type = 'Development'
+            (Get-CHARAccountGuardEntry).Type | Should -Be 'Production'
+        }
+    }
+
+    Context 'fail closed' {
+        It '-Reload failure marks the cache failed so the guard blocks' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -Confirm:$false
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value '{"Entries":null}'
+            { Get-CHARAccountGuardEntry -Reload } | Should -Throw
+            { Assert-CHARDestructiveOperationAllowed -Region us-east-1 } | Should -Throw '*could not be loaded*'
+        }
+        It 'Set -WhatIf on a repaired registry keeps the guard blocking' {
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value 'not json'
+            InModuleScope $script:ModuleName { Initialize-AccountGuardCache 3>$null }
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value '{"Version":1,"Entries":[]}'
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -WhatIf
+            InModuleScope $script:ModuleName { $script:AccountGuardCache.Failed } | Should -BeTrue
+            { Assert-CHARDestructiveOperationAllowed -Region us-east-1 } | Should -Throw '*could not be loaded*'
+        }
+        It 'Remove -WhatIf on a repaired registry keeps the guard blocking' {
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value 'not json'
+            InModuleScope $script:ModuleName { Initialize-AccountGuardCache 3>$null }
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value '{"Version":1,"Entries":[{"AccountId":"111111111111","Region":"us-east-1","Type":"Sandbox"}]}'
+            Remove-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -WhatIf
+            InModuleScope $script:ModuleName { $script:AccountGuardCache.Failed } | Should -BeTrue
+        }
+        It 'Set keeps the cache failed when the write fails' {
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value 'not json'
+            InModuleScope $script:ModuleName { Initialize-AccountGuardCache 3>$null }
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value '{"Version":1,"Entries":[]}'
+            Mock -ModuleName $script:ModuleName Write-AccountGuardFile { throw 'disk full' }
+            { Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -Confirm:$false } | Should -Throw '*disk full*'
+            InModuleScope $script:ModuleName { $script:AccountGuardCache.Failed } | Should -BeTrue
+        }
+    }
+
+    Context 'stale cache' {
+        It 'Set keeps an entry another session added to the file' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -Confirm:$false
+            $json = '{"Version":1,"Entries":[{"AccountId":"111111111111","Region":"us-east-1","Type":"Production"},{"AccountId":"222222222222","Region":"*","Type":"Production"}]}'
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value $json
+            Set-CHARAccountGuardEntry -AccountId '333333333333' -Region us-east-1 -Type Sandbox -Confirm:$false
+            $all = @(Get-CHARAccountGuardEntry)
+            $all.Count | Should -Be 3
+            ($all | Where-Object AccountId -eq $Acct).Type | Should -Be 'Production'
+            (Get-Content $env:CHAR_ACCOUNTGUARD_PATH -Raw | ConvertFrom-Json).Entries.Count | Should -Be 3
+        }
+        It 'Remove keeps an entry another session added to the file' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -Confirm:$false
+            $json = '{"Version":1,"Entries":[{"AccountId":"111111111111","Region":"us-east-1","Type":"Development"},{"AccountId":"222222222222","Region":"*","Type":"Production"}]}'
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value $json
+            Remove-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Confirm:$false
+            @(Get-CHARAccountGuardEntry).Count | Should -Be 1
+            (Get-CHARAccountGuardEntry).AccountId | Should -Be '222222222222'
+        }
+        It 'Set refuses to overwrite a file that became invalid, without -Force' {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Development -Confirm:$false
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value 'not json'
+            { Set-CHARAccountGuardEntry -AccountId '222222222222' -Region '*' -Type Sandbox -Confirm:$false } | Should -Throw '*not valid*'
+            Get-Content $env:CHAR_ACCOUNTGUARD_PATH -Raw | Should -BeLike 'not json*'
+        }
+    }
+
+    Context 'region precedence' {
+        BeforeEach {
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region us-west-2 -Type Development -Confirm:$false
+            Set-CHARAccountGuardEntry -AccountId $Acct -Region eu-west-1 -Type Sandbox -Confirm:$false
+            $script:SavedRegionEnv = @($env:AWS_REGION, $env:AWS_DEFAULT_REGION)
+            $env:AWS_REGION = $null
+            $env:AWS_DEFAULT_REGION = $null
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { $null }
+            Mock -ModuleName $script:ModuleName Get-DefaultAWSRegion { $null }
+        }
+        AfterEach {
+            $env:AWS_REGION = $script:SavedRegionEnv[0]
+            $env:AWS_DEFAULT_REGION = $script:SavedRegionEnv[1]
+        }
+        It 'prefers the session default region over the profile and environment' {
+            Mock -ModuleName $script:ModuleName Get-DefaultAWSRegion { [pscustomobject]@{ Region = 'us-east-1' } }
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { 'us-west-2' }
+            $env:AWS_REGION = 'us-west-2'
+            { Assert-CHARDestructiveOperationAllowed -ProfileName team-dev } | Should -Throw '*Production*'
+        }
+        It 'prefers an explicit -Region over the session default' {
+            Mock -ModuleName $script:ModuleName Get-DefaultAWSRegion { [pscustomobject]@{ Region = 'us-east-1' } }
+            (Assert-CHARDestructiveOperationAllowed -Region us-west-2 -PassThru).Region | Should -Be 'us-west-2'
+        }
+        It 'uses the named profile region before the environment' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { 'us-west-2' } -ParameterFilter { $ProfileName -eq 'team-dev' }
+            $env:AWS_REGION = 'us-east-1'
+            (Assert-CHARDestructiveOperationAllowed -ProfileName team-dev -PassThru).Region | Should -Be 'us-west-2'
+        }
+        It 'uses the default profile region before the environment' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { 'eu-west-1' } -ParameterFilter { $ProfileName -eq 'default' }
+            $env:AWS_REGION = 'us-east-1'
+            (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'eu-west-1'
+        }
+        It 'falls back to AWS_REGION, then AWS_DEFAULT_REGION' {
+            $env:AWS_DEFAULT_REGION = 'us-west-2'
+            (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'us-west-2'
+            $env:AWS_REGION = 'eu-west-1'
+            (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'eu-west-1'
+        }
+    }
+
+    Context 'block paths terminate the script' {
+        It 'skips the next command under ErrorActionPreference Continue' -ForEach @(
+            @{ Case = 'Production'; Setup = { Set-CHARAccountGuardEntry -AccountId '111111111111' -Region us-east-1 -Type Production -Confirm:$false } }
+            @{ Case = 'Unclassified'; Setup = { } }
+            @{ Case = 'registry failed'; Setup = { InModuleScope 'AccountGuard-Operations' { $script:AccountGuardCache.Failed = $true; $script:AccountGuardCache.Error = 'x' } } }
+            @{ Case = 'identity failed'; Setup = { Mock -ModuleName 'AccountGuard-Operations' Get-STSCallerIdentity { throw 'no creds' } } }
+        ) {
+            & $Setup
+            $script:Deleted = $false
+            $caught = $null
+            try {
+                & {
+                    $ErrorActionPreference = 'Continue'
+                    Assert-CHARDestructiveOperationAllowed -Region us-east-1
+                    $script:Deleted = $true
+                }
+            }
+            catch { $caught = $_ }
+            $script:Deleted | Should -BeFalse
+            $caught.FullyQualifiedErrorId | Should -BeLike 'CHARAccountGuard.Blocked*'
+        }
+    }
+
+    Context 'Grant clock' {
+        It 'does not read the clock when the confirmation is declined' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardUtcNow { [datetime]::UtcNow }
+            Grant-CHARAccountGuardOverride -AccountId $Acct -Region us-east-1 -ExpiresInMinutes 1 -WhatIf
+            Should -Not -Invoke -ModuleName $script:ModuleName Get-AccountGuardUtcNow
+        }
+    }
+
+    Context 'interactive unclassified prompt' {
+        BeforeEach {
+            $script:TestHost = [CharAccountGuardTestHost]::new()
+            $script:Rs = [runspacefactory]::CreateRunspace($script:TestHost)
+            $script:Rs.Open()
+            $mp = $script:ModulePath
+            $setup = {
+                param($ModulePath)
+                function global:Get-STSCallerIdentity { [pscustomobject]@{ Account = '111111111111'; Arn = 'arn:aws:sts::111111111111:role/x'; UserId = 'U' } }
+                Import-Module $ModulePath -Force
+                & (Get-Module 'AccountGuard-Operations') { function script:Test-AccountGuardInteractive { $true } }
+            }
+            $ps = [powershell]::Create()
+            $ps.Runspace = $script:Rs
+            $null = $ps.AddScript($setup).AddArgument($mp)
+            $null = $ps.Invoke()
+            $ps.Dispose()
+        }
+        AfterEach { $script:Rs.Dispose() }
+
+        BeforeAll {
+            $script:RunGuard = {
+                $ps = [powershell]::Create()
+                $ps.Runspace = $script:Rs
+                $null = $ps.AddScript({
+                        $err = $null
+                        $res = $null
+                        try { $res = Assert-CHARDestructiveOperationAllowed -Operation 'Delete x' -Region us-east-1 -AllowUnclassified -PassThru }
+                        catch { $err = $_.FullyQualifiedErrorId }
+                        [pscustomobject]@{ Result = $res; Error = $err; Entries = @(Get-CHARAccountGuardEntry).Count }
+                    })
+                $out = $ps.Invoke()
+                $ps.Dispose()
+                $out[0]
+            }
+        }
+
+        It 'returns the documented result and leaves the registry unchanged when accepted' {
+            $script:TestHost.TestUI.Choice = 0
+            $o = & $script:RunGuard
+            $script:TestHost.TestUI.Prompts | Should -Be 1
+            $o.Error | Should -BeNullOrEmpty
+            $o.Result.Allowed | Should -BeTrue
+            $o.Result.Type | Should -BeNullOrEmpty
+            $o.Result.Matched | Should -BeNullOrEmpty
+            $o.Result.OverrideUsed | Should -BeFalse
+            $o.Entries | Should -Be 0
+            Test-Path -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH | Should -BeFalse
+        }
+        It 'raises CHARAccountGuard.Blocked when declined' {
+            $script:TestHost.TestUI.Choice = 1
+            $o = & $script:RunGuard
+            $script:TestHost.TestUI.Prompts | Should -Be 1
+            $o.Error | Should -BeLike 'CHARAccountGuard.Blocked*'
+            $o.Result | Should -BeNullOrEmpty
+            $o.Entries | Should -Be 0
+        }
+    }
+}

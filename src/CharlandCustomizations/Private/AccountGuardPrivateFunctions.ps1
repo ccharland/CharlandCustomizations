@@ -19,7 +19,8 @@ function Get-AccountGuardPath {
     param()
 
     if ($env:CHAR_ACCOUNTGUARD_PATH) {
-        return $env:CHAR_ACCOUNTGUARD_PATH
+        # Absolute, so a later Set-Location cannot point Set/Remove at a different file.
+        return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:CHAR_ACCOUNTGUARD_PATH)
     }
     return (Join-Path (Join-Path $HOME '.charlandcustomizations') 'account-guard.json')
 }
@@ -40,6 +41,10 @@ function Test-AccountGuardInteractive {
     param()
 
     if (-not [Environment]::UserInteractive) { return $false }
+    # Redirected input (for example 'pwsh -Command' run with stdin piped) means no operator is present.
+    if ([Console]::IsInputRedirected) { return $false }
+    # A host without a UI cannot prompt.
+    if ($null -eq $Host -or $null -eq $Host.UI -or $Host.Name -eq 'Default Host') { return $false }
     $argv = [Environment]::GetCommandLineArgs()
     foreach ($a in $argv) {
         if ($a -match '^[-/]noni') { return $false }
@@ -59,7 +64,7 @@ function Test-AccountGuardEntryValue {
     if ($AccountId -notmatch '^\d{12}$') {
         throw "Invalid AccountId '$AccountId'. Expected a 12-digit account ID."
     }
-    if ($Region -ne '*' -and $Region -notmatch '^[a-z]{2}(-[a-z]+)+-\d+$') {
+    if ($Region -ne '*' -and $Region -notmatch '^(?:[a-z]{2}|eusc)(-[a-z]+)+-\d+$') {
         throw "Invalid Region '$Region'. Expected an AWS region such as 'us-east-1', or '*'."
     }
     $canonicalType = $null
@@ -95,6 +100,18 @@ function New-AccountGuardEntry {
     }
 }
 
+function Copy-AccountGuardEntry {
+    # Detached copy, so a caller cannot change what the guard decides from.
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][AllowNull()]$Entry
+    )
+
+    if ($null -eq $Entry) { return $null }
+    return (New-AccountGuardEntry -AccountId $Entry.AccountId -Region $Entry.Region -Type $Entry.Type)
+}
+
 function Read-AccountGuardFile {
     [CmdletBinding()]
     [OutputType([object[]])]
@@ -111,10 +128,11 @@ function Read-AccountGuardFile {
         if ($null -eq $doc -or $doc -isnot [pscustomobject]) {
             throw 'The file must contain a JSON object with an Entries array.'
         }
-        $rawEntries = @()
-        if ($doc.PSObject.Properties.Name -contains 'Entries' -and $null -ne $doc.Entries) {
-            $rawEntries = @($doc.Entries)
+        $entriesProp = $doc.PSObject.Properties['Entries']
+        if ($null -eq $entriesProp -or $entriesProp.Value -isnot [object[]]) {
+            throw 'The file must contain a JSON object with an Entries array.'
         }
+        $rawEntries = $entriesProp.Value
         $seen = @{}
         $list = [System.Collections.Generic.List[object]]::new()
         foreach ($e in $rawEntries) {
@@ -155,10 +173,14 @@ function Write-AccountGuardFile {
     # Write beside the target, then replace, so a failed write keeps the old file.
     $tmp = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
     try {
-        Set-Content -LiteralPath $tmp -Value $json -Encoding utf8 -ErrorAction Stop
+        $null = New-Item -ItemType File -Path $tmp -ErrorAction Stop
         if (-not $IsWindows) {
-            [System.IO.File]::SetUnixFileMode($tmp, [System.IO.UnixFileMode]'UserRead, UserWrite')
+            # The .NET 7 file mode API is unavailable on .NET 6, and the module supports PowerShell 7.2 on .NET 6.
+            # Restrict the empty file with chmod before any content is written.
+            & chmod 600 $tmp
+            if ($LASTEXITCODE -ne 0) { throw "Could not restrict permissions on '$tmp' (chmod exit code $LASTEXITCODE)." }
         }
+        Set-Content -LiteralPath $tmp -Value $json -Encoding utf8 -ErrorAction Stop
         Move-Item -LiteralPath $tmp -Destination $Path -Force -ErrorAction Stop
     }
     finally {
@@ -174,9 +196,10 @@ function Initialize-AccountGuardCache {
     [OutputType([void])]
     param()
 
-    $path = Get-AccountGuardPath
-    $script:AccountGuardCache.Path = $path
+    $path = $env:CHAR_ACCOUNTGUARD_PATH
     try {
+        $path = Get-AccountGuardPath
+        $script:AccountGuardCache.Path = $path
         $entries = Read-AccountGuardFile -Path $path
         $list = [System.Collections.Generic.List[object]]::new()
         foreach ($e in $entries) { $list.Add($e) }
@@ -185,6 +208,7 @@ function Initialize-AccountGuardCache {
         $script:AccountGuardCache.Error = $null
     }
     catch {
+        $script:AccountGuardCache.Path = $path
         $script:AccountGuardCache.Entries = [System.Collections.Generic.List[object]]::new()
         $script:AccountGuardCache.Failed = $true
         $script:AccountGuardCache.Error = $_.Exception.Message

@@ -48,9 +48,6 @@ Describe 'Grant-CHARAccountGuardOverride' -Tag 'Unit' {
             [pscustomobject]@{ Name = 'Team Dev'; Arn = 'arn:aws:organizations::999999999999:account/o-abc123/111111111111'; Email = 'secret@example.com' }
         }
         Mock -ModuleName $script:ModuleName Test-AccountGuardInteractive { $true }
-    }
-
-    BeforeEach {
         Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
     }
 
@@ -140,7 +137,7 @@ Describe 'Grant-CHARAccountGuardOverride' -Tag 'Unit' {
 
     Context 'time box' {
         BeforeEach {
-            $script:Now = [datetime]'2026-12-19T12:00:00Z'
+            $script:Now = [datetime]::new(2026, 12, 19, 12, 0, 0, [DateTimeKind]::Utc)
             $n = $script:Now
             Mock -ModuleName $script:ModuleName Get-AccountGuardUtcNow { $n }.GetNewClosure()
         }
@@ -153,6 +150,10 @@ Describe 'Grant-CHARAccountGuardOverride' -Tag 'Unit' {
             $o.Expires | Should -Be $script:Now.AddMinutes(30)
             $o.ExpiresInMinutes | Should -Be 30
         }
+        It 'does not start the clock when the confirmation is declined' {
+            Grant-CHARAccountGuardOverride -AccountId $Acct -Region us-east-1 -ExpiresInMinutes 30 -WhatIf
+            Should -Not -Invoke -ModuleName $script:ModuleName Get-AccountGuardUtcNow
+        }
         It 'has no expiry when -ExpiresInMinutes is omitted' {
             (Grant-CHARAccountGuardOverride -AccountId $Acct -Region us-east-1 -Confirm:$false).Expires | Should -BeNullOrEmpty
         }
@@ -160,7 +161,7 @@ Describe 'Grant-CHARAccountGuardOverride' -Tag 'Unit' {
             InModuleScope $script:ModuleName {
                 $script:AccountGuardOverrides.Add([pscustomobject]@{
                         AccountId = '111111111111'; Region = 'us-east-1'; Remaining = 5
-                        Granted = [datetime]'2026-12-19T10:00:00Z'; Expires = [datetime]'2026-12-19T11:00:00Z'; Reason = $null
+                        Granted = [datetime]::new(2026, 12, 19, 10, 0, 0, [DateTimeKind]::Utc); Expires = [datetime]::new(2026, 12, 19, 11, 0, 0, [DateTimeKind]::Utc); Reason = $null
                     })
             }
             @(Get-CHARAccountGuardOverride).Count | Should -Be 0

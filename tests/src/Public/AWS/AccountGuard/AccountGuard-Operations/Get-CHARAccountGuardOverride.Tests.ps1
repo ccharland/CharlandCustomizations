@@ -48,14 +48,11 @@ Describe 'Get-CHARAccountGuardOverride' -Tag 'Unit' {
             [pscustomobject]@{ Name = 'Team Dev'; Arn = 'arn:aws:organizations::999999999999:account/o-abc123/111111111111'; Email = 'secret@example.com' }
         }
         Mock -ModuleName $script:ModuleName Test-AccountGuardInteractive { $true }
+        Grant-CHARAccountGuardOverride -AccountId $Acct -Region us-east-1 -Confirm:$false
+        Grant-CHARAccountGuardOverride -AccountId $Acct -Region '*' -Confirm:$false
+        Grant-CHARAccountGuardOverride -AccountId '222222222222' -Region '*' -Confirm:$false
+        Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
     }
-
-BeforeEach {
-    Grant-CHARAccountGuardOverride -AccountId $Acct -Region us-east-1 -Confirm:$false
-    Grant-CHARAccountGuardOverride -AccountId $Acct -Region '*' -Confirm:$false
-    Grant-CHARAccountGuardOverride -AccountId '222222222222' -Region '*' -Confirm:$false
-    Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
-}
 
     It 'lists Overrides with the documented fields' {
         $o = @(Get-CHARAccountGuardOverride)

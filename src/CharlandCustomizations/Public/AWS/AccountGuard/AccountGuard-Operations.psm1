@@ -107,23 +107,34 @@ function Get-CHARAccountGuardEntry {
     )
 
     if ($Reload) {
-        $path = Get-AccountGuardPath
-        $entries = Read-AccountGuardFile -Path $path
+        try {
+            $path = Get-AccountGuardPath
+            $script:AccountGuardCache.Path = $path
+            $entries = Read-AccountGuardFile -Path $path
+        }
+        catch {
+            # Fail closed: a known load failure must not leave the old entries in force.
+            $script:AccountGuardCache.Entries = [System.Collections.Generic.List[object]]::new()
+            $script:AccountGuardCache.Failed = $true
+            $script:AccountGuardCache.Error = $_.Exception.Message
+            throw
+        }
         $list = [System.Collections.Generic.List[object]]::new()
         foreach ($e in $entries) { $list.Add($e) }
-        $script:AccountGuardCache.Path = $path
         $script:AccountGuardCache.Entries = $list
         $script:AccountGuardCache.Failed = $false
         $script:AccountGuardCache.Error = $null
     }
 
+    # Detached copies: changing a returned object must not change the guard's decisions.
     $script:AccountGuardCache.Entries |
         Where-Object {
             (-not $AccountId -or $_.AccountId -eq $AccountId) -and
             (-not $Region -or $_.Region -ieq $Region) -and
             (-not $Type -or $_.Type -eq $Type)
         } |
-        Sort-Object -Property AccountId, Region
+        Sort-Object -Property AccountId, Region |
+        ForEach-Object { Copy-AccountGuardEntry -Entry $_ }
 }
 
 function Set-CHARAccountGuardEntry {
@@ -133,13 +144,13 @@ function Set-CHARAccountGuardEntry {
 
     .DESCRIPTION
         Adds an entry for an account and region, or replaces the type of an
-        existing entry for the same pair. The file is written first, through a
-        temporary file in the same directory, and the in-memory copy is updated
-        only after the write succeeds.
+        existing entry for the same pair. After the change is approved, Set reads
+        the current file, so entries added by other sessions are kept, and writes
+        it through a temporary file in the same directory. The in-memory copy is
+        updated only after the write succeeds.
 
-        If the registry could not be loaded, Set re-reads the file first. When the
-        file is still invalid, Set stops, unless -Force is given, which replaces the
-        unreadable file with a new one that holds only this entry.
+        When the file is invalid, Set stops, unless -Force is given, which
+        replaces the unreadable file with a new one that holds only this entry.
 
     .PARAMETER AccountId
         12-digit AWS account ID.
@@ -206,34 +217,34 @@ function Set-CHARAccountGuardEntry {
         $path = $script:AccountGuardCache.Path
         if (-not $path) { $path = Get-AccountGuardPath }
 
-        if ($script:AccountGuardCache.Failed) {
+        if ($PSCmdlet.ShouldProcess("$($v.AccountId)/$($v.Region)", "Set Account Guard type to $($v.Type)")) {
+            # Read-modify-write against the current file, not the import-time cache, so another
+            # session's newer entries are kept. An unreadable file stops here unless -Force is given.
+            # The cache changes only after the write succeeds.
             try {
-                $null = Read-AccountGuardFile -Path $path
-                Initialize-AccountGuardCache
+                $current = Read-AccountGuardFile -Path $path
             }
             catch {
                 if (-not $Force) { throw }
                 Write-Verbose "Replacing unreadable registry file '$path' because -Force was given."
-                $script:AccountGuardCache.Entries = [System.Collections.Generic.List[object]]::new()
+                $current = @()
             }
-        }
+            $newList = [System.Collections.Generic.List[object]]::new()
+            foreach ($e in $current) {
+                if (-not ($e.AccountId -eq $v.AccountId -and $e.Region -ieq $v.Region)) { $newList.Add($e) }
+            }
+            $entry = New-AccountGuardEntry -AccountId $v.AccountId -Region $v.Region -Type $v.Type
+            $newList.Add($entry)
+            $sorted = @($newList | Sort-Object -Property AccountId, Region)
 
-        $newList = [System.Collections.Generic.List[object]]::new()
-        foreach ($e in $script:AccountGuardCache.Entries) {
-            if (-not ($e.AccountId -eq $v.AccountId -and $e.Region -ieq $v.Region)) { $newList.Add($e) }
-        }
-        $entry = New-AccountGuardEntry -AccountId $v.AccountId -Region $v.Region -Type $v.Type
-        $newList.Add($entry)
-        $sorted = @($newList | Sort-Object -Property AccountId, Region)
-
-        if ($PSCmdlet.ShouldProcess("$($v.AccountId)/$($v.Region)", "Set Account Guard type to $($v.Type)")) {
             Write-AccountGuardFile -Path $path -Entries $sorted
             $list = [System.Collections.Generic.List[object]]::new()
             foreach ($e in $sorted) { $list.Add($e) }
+            $script:AccountGuardCache.Path = $path
             $script:AccountGuardCache.Entries = $list
             $script:AccountGuardCache.Failed = $false
             $script:AccountGuardCache.Error = $null
-            if ($PassThru) { $entry }
+            if ($PassThru) { Copy-AccountGuardEntry -Entry $entry }
         }
     }
 }
@@ -292,13 +303,11 @@ function Remove-CHARAccountGuardEntry {
         $path = $script:AccountGuardCache.Path
         if (-not $path) { $path = Get-AccountGuardPath }
 
-        if ($script:AccountGuardCache.Failed) {
-            # Do not rewrite a file the module could not read.
-            $null = Read-AccountGuardFile -Path $path
-            Initialize-AccountGuardCache
-        }
+        # Do not rewrite a file the module could not read. A repaired file is read into a
+        # local list only; the cache changes after an approved, successful write.
+        $view = if ($script:AccountGuardCache.Failed) { Read-AccountGuardFile -Path $path } else { $script:AccountGuardCache.Entries }
 
-        $existing = $script:AccountGuardCache.Entries |
+        $existing = $view |
             Where-Object { $_.AccountId -eq $v.AccountId -and $_.Region -ieq $v.Region } |
             Select-Object -First 1
         if (-not $existing) {
@@ -308,11 +317,16 @@ function Remove-CHARAccountGuardEntry {
         }
 
         if ($PSCmdlet.ShouldProcess("$($v.AccountId)/$($v.Region)", 'Remove Account Guard entry')) {
-            $remaining = @($script:AccountGuardCache.Entries | Where-Object { -not ($_.AccountId -eq $v.AccountId -and $_.Region -ieq $v.Region) })
+            # Read-modify-write against the current file so another session's changes are kept.
+            $current = Read-AccountGuardFile -Path $path
+            $remaining = @($current | Where-Object { -not ($_.AccountId -eq $v.AccountId -and $_.Region -ieq $v.Region) })
             Write-AccountGuardFile -Path $path -Entries $remaining
             $list = [System.Collections.Generic.List[object]]::new()
             foreach ($e in $remaining) { $list.Add($e) }
+            $script:AccountGuardCache.Path = $path
             $script:AccountGuardCache.Entries = $list
+            $script:AccountGuardCache.Failed = $false
+            $script:AccountGuardCache.Error = $null
         }
     }
 }
@@ -402,15 +416,16 @@ function Grant-CHARAccountGuardOverride {
     }
 
     $v = Test-AccountGuardEntryValue -AccountId $AccountId -Region $Region
-    $granted = Get-AccountGuardUtcNow
-    $expires = $null
     $detail = "Allow $Count blocked operation(s) without changing the registry"
     if ($PSBoundParameters.ContainsKey('ExpiresInMinutes')) {
-        $expires = $granted.AddMinutes($ExpiresInMinutes)
         $detail += ", expires in $ExpiresInMinutes minute(s)"
     }
 
     if ($PSCmdlet.ShouldProcess("$($v.AccountId)/$($v.Region)", $detail)) {
+        # The clock starts after approval, so time spent at the prompt does not use up the lifetime.
+        $granted = Get-AccountGuardUtcNow
+        $expires = $null
+        if ($PSBoundParameters.ContainsKey('ExpiresInMinutes')) { $expires = $granted.AddMinutes($ExpiresInMinutes) }
         # A second grant for the same pair replaces the first, resetting count and expiry.
         $null = $script:AccountGuardOverrides.RemoveAll([Predicate[object]] {
                 param($o)
@@ -615,9 +630,10 @@ function Assert-CHARDestructiveOperationAllowed {
         When more than one entry matches, the exact region wins over '*', whatever
         the types are.
 
-        A block is a terminating error with the ID CHARAccountGuard.Blocked. Use
-        try/catch around the call, or set $ErrorActionPreference = 'Stop' in the
-        script, so the destructive command after it never runs. The guard changes
+        A block is a script-terminating error (thrown with throw) with the ID
+        CHARAccountGuard.Blocked. It stops the calling script even when
+        $ErrorActionPreference is 'Continue', so the destructive command after it
+        does not run. Use try/catch around the call to handle the block. The guard changes
         nothing in AWS and nothing in the registry, and it runs under a caller's
         -WhatIf. It has no parameter that overrides a block; use
         Grant-CHARAccountGuardOverride for that.
@@ -634,7 +650,9 @@ function Assert-CHARDestructiveOperationAllowed {
         Return a CHAR.AccountGuardResult when the operation is allowed.
 
     .PARAMETER Region
-        AWS region of the operation. Defaults to the region of the profile or session.
+        AWS region of the operation. Without it, the region is resolved in the order
+        AWS Tools uses: the session default region, the named profile, the [default]
+        profile, then AWS_REGION or AWS_DEFAULT_REGION.
 
     .PARAMETER ProfileName
         AWS credential profile name.
@@ -747,7 +765,7 @@ function Assert-CHARDestructiveOperationAllowed {
         # 1. A registry that could not be loaded always blocks. Overrides cannot pass this.
         if ($script:AccountGuardCache.Failed) {
             $msg = "Blocked: $opText. The Account Guard registry could not be loaded from '$($script:AccountGuardCache.Path)': $($script:AccountGuardCache.Error) Fix the file, then run Get-CHARAccountGuardEntry -Reload."
-            $PSCmdlet.ThrowTerminatingError((New-AccountGuardErrorRecord -Message $msg -TargetObject $script:AccountGuardCache.Path))
+            throw (New-AccountGuardErrorRecord -Message $msg -TargetObject $script:AccountGuardCache.Path)
         }
 
         # 2. Resolve the current context. A failure here always blocks.
@@ -756,17 +774,25 @@ function Assert-CHARDestructiveOperationAllowed {
         }
         catch {
             $msg = "Blocked: $opText. The current AWS account could not be determined: $($_.Exception.Message)"
-            $PSCmdlet.ThrowTerminatingError((New-AccountGuardErrorRecord -Message $msg -TargetObject $null))
+            throw (New-AccountGuardErrorRecord -Message $msg -TargetObject $null)
         }
+        # Region precedence matches AWS Tools for PowerShell: -Region, then the session default
+        # (Set-DefaultAWSRegion), then the named profile, then the [default] profile, then the
+        # AWS_REGION / AWS_DEFAULT_REGION environment variables.
         $resolvedRegion = $null
         if ($Region) { $resolvedRegion = $Region }
-        elseif ($ProfileName) { $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName $ProfileName -ProfileLocation $ProfileLocation }
+        if (-not $resolvedRegion -and (Get-Command -Name 'Get-DefaultAWSRegion' -ErrorAction SilentlyContinue)) {
+            $resolvedRegion = (Get-DefaultAWSRegion -ErrorAction SilentlyContinue).Region
+        }
+        if (-not $resolvedRegion -and $ProfileName) {
+            $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName $ProfileName -ProfileLocation $ProfileLocation
+        }
+        if (-not $resolvedRegion) {
+            $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName 'default' -ProfileLocation $ProfileLocation
+        }
         if (-not $resolvedRegion) {
             if ($env:AWS_REGION) { $resolvedRegion = $env:AWS_REGION }
             elseif ($env:AWS_DEFAULT_REGION) { $resolvedRegion = $env:AWS_DEFAULT_REGION }
-            elseif (Get-Command -Name 'Get-DefaultAWSRegion' -ErrorAction SilentlyContinue) {
-                $resolvedRegion = (Get-DefaultAWSRegion -ErrorAction SilentlyContinue).Region
-            }
         }
         $context = [pscustomobject]@{
             AccountId    = [string]$caller.Account
@@ -788,7 +814,7 @@ function Assert-CHARDestructiveOperationAllowed {
                     AccountId         = $context.AccountId
                     Region            = $context.Region
                     Type              = $match.Type
-                    Matched           = $match
+                    Matched           = Copy-AccountGuardEntry -Entry $match
                     Allowed           = $true
                     OverrideUsed      = $false
                     OverrideRemaining = $null
@@ -814,7 +840,7 @@ function Assert-CHARDestructiveOperationAllowed {
                     AccountId         = $context.AccountId
                     Region            = $context.Region
                     Type              = if ($match) { $match.Type } else { $null }
-                    Matched           = $match
+                    Matched           = Copy-AccountGuardEntry -Entry $match
                     Allowed           = $true
                     OverrideUsed      = $true
                     OverrideRemaining = $remaining
@@ -827,7 +853,7 @@ function Assert-CHARDestructiveOperationAllowed {
         if ($match) {
             $msg = "Blocked: $opText in account $($context.AccountId) ($regionText). The registry marks it $($match.Type) (entry region $($match.Region))."
             $target = [pscustomobject]@{ AccountId = $context.AccountId; Region = $context.Region; Type = $match.Type }
-            $PSCmdlet.ThrowTerminatingError((New-AccountGuardErrorRecord -Message $msg -TargetObject $target))
+            throw (New-AccountGuardErrorRecord -Message $msg -TargetObject $target)
         }
 
         # 6. Unclassified: gather identifiers to help the operator decide, then block or confirm.
@@ -854,7 +880,7 @@ function Assert-CHARDestructiveOperationAllowed {
                 return
             }
         }
-        $PSCmdlet.ThrowTerminatingError((New-AccountGuardErrorRecord -Message $msg -TargetObject $identity))
+        throw (New-AccountGuardErrorRecord -Message $msg -TargetObject $identity)
     }
 }
 

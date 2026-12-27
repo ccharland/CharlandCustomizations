@@ -116,6 +116,7 @@ It 'Get-AccountGuardProfileRegion reads the region from a config file' {
     $saved = $env:AWS_CONFIG_FILE
     $env:AWS_CONFIG_FILE = $cfg
     try {
+        InModuleScope $script:ModuleName { Get-AccountGuardProfileRegion -ProfileName 'team-dev' } | Should -Be 'eu-central-1'
         InModuleScope $script:ModuleName { Get-AccountGuardProfileRegion -ProfileName 'no-such-profile-xyz' } | Should -BeNullOrEmpty
     }
     finally { $env:AWS_CONFIG_FILE = $saved }
@@ -127,6 +128,70 @@ It 'Find-AccountGuardOverride removes expired Overrides' {
                 Granted = [datetime]'2020-01-01'; Expires = [datetime]'2020-01-02'; Reason = $null })
         Find-AccountGuardOverride -AccountId '111111111111' -Region 'us-east-1' | Should -BeNullOrEmpty
         $script:AccountGuardOverrides.Count | Should -Be 0
+    }
+}
+It 'Test-AccountGuardInteractive is false when standard input is redirected' {
+    $src = (Resolve-Path "$PSScriptRoot/../../../src/CharlandCustomizations/Private/AccountGuardPrivateFunctions.ps1").Path
+    $cmd = ". '$src'; [string](Test-AccountGuardInteractive)"
+    $out = '' | & (Get-Process -Id $PID).Path -NoProfile -Command $cmd
+    $out | Should -Be 'False'
+}
+It 'Read-AccountGuardFile requires a real Entries array' -ForEach @(
+    @{ Json = '{}' }
+    @{ Json = '{"Version":1}' }
+    @{ Json = '{"Entries":null}' }
+    @{ Json = '{"Entries":{}}' }
+    @{ Json = '{"Entries":"x"}' }
+    @{ Json = '[]' }
+) {
+    $f = Join-Path $TestDrive "bad-$([guid]::NewGuid().ToString('N')).json"
+    Set-Content -LiteralPath $f -Value $Json
+    { InModuleScope $script:ModuleName -Parameters @{ F = $f } { Read-AccountGuardFile -Path $F } } | Should -Throw '*Entries array*'
+}
+It 'Read-AccountGuardFile accepts an empty Entries array' {
+    $f = Join-Path $TestDrive "empty-$([guid]::NewGuid().ToString('N')).json"
+    Set-Content -LiteralPath $f -Value '{"Version":1,"Entries":[]}'
+    InModuleScope $script:ModuleName -Parameters @{ F = $f } { $r = Read-AccountGuardFile -Path $F; @($r).Count } | Should -Be 0
+}
+It 'Test-AccountGuardEntryValue accepts the eusc-de-east-1 region' {
+    (InModuleScope $script:ModuleName { Test-AccountGuardEntryValue -AccountId '111111111111' -Region 'eusc-de-east-1' }).Region | Should -Be 'eusc-de-east-1'
+    { InModuleScope $script:ModuleName { Test-AccountGuardEntryValue -AccountId '111111111111' -Region 'xyz-de-east-1' } } | Should -Throw '*Invalid Region*'
+}
+It 'Write-AccountGuardFile does not use .NET 7 file mode APIs' {
+    (Get-Content (Resolve-Path "$PSScriptRoot/../../../src/CharlandCustomizations/Private/AccountGuardPrivateFunctions.ps1") -Raw) | Should -Not -Match 'UnixFileMode'
+}
+It 'Write-AccountGuardFile restricts the file to the owner' -Skip:(-not $IsLinux) {
+    Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
+    (& stat -c '%a' $env:CHAR_ACCOUNTGUARD_PATH) | Should -Be '600'
+}
+It 'Get-AccountGuardPath resolves a relative path to an absolute one' {
+    $saved = Get-Location
+    try {
+        Set-Location $TestDrive
+        $env:CHAR_ACCOUNTGUARD_PATH = 'rel-registry.json'
+        $p = InModuleScope $script:ModuleName { Get-AccountGuardPath }
+        [System.IO.Path]::IsPathRooted($p) | Should -BeTrue
+        $p | Should -Be (Join-Path $TestDrive 'rel-registry.json')
+        InModuleScope $script:ModuleName { Initialize-AccountGuardCache }
+        Set-Location $saved
+        Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
+        Test-Path -LiteralPath (Join-Path $TestDrive 'rel-registry.json') | Should -BeTrue
+    }
+    finally { Set-Location $saved }
+}
+It 'Initialize-AccountGuardCache does not throw when path selection fails' {
+    Mock -ModuleName $script:ModuleName Get-AccountGuardPath { throw 'bad path' }
+    { InModuleScope $script:ModuleName { Initialize-AccountGuardCache 3>$null } } | Should -Not -Throw
+    InModuleScope $script:ModuleName { $script:AccountGuardCache.Failed } | Should -BeTrue
+}
+It 'Copy-AccountGuardEntry returns a detached copy and keeps null' {
+    Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false
+    InModuleScope $script:ModuleName {
+        $orig = $script:AccountGuardCache.Entries[0]
+        $c = Copy-AccountGuardEntry -Entry $orig
+        $c.Type = 'Development'
+        $orig.Type | Should -Be 'Production'
+        Copy-AccountGuardEntry -Entry $null | Should -BeNullOrEmpty
     }
 }
 }

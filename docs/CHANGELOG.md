@@ -18,6 +18,7 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - Pester tests in `tests/Unit/AWS/AccountGuard-Operations.Tests.ps1`.
 - Kiro spec documents for the `create-a-powershell-module-to` feature.
 ### Changed
+- Account Guard review fixes: a block now uses a script-terminating `throw`, so it stops the calling script even under `$ErrorActionPreference = 'Continue'`; the interactive check rejects redirected input and hosts without a UI; the registry file must contain an `Entries` array; registry files are restricted with `chmod 600` instead of .NET 7 APIs (PowerShell 7.2 on .NET 6); a failed `-Reload` leaves the guard blocking; `Get-CHARAccountGuardEntry`, `Set-CHARAccountGuardEntry -PassThru` and the `Matched` field of `Assert-CHARDestructiveOperationAllowed -PassThru` return copies; `Set` and `Remove` read the current file before writing and change the in-memory copy only after an approved, successful write; the guard resolves the region in AWS Tools order (`-Region`, session default, named profile, `[default]` profile, `AWS_REGION`/`AWS_DEFAULT_REGION`); a relative `CHAR_ACCOUNTGUARD_PATH` is made absolute; the `eusc-de-east-1` region is accepted; an Override's expiry starts after confirmation.
 - Module manifest version bumped to `1.1.0`; `FunctionsToExport` expanded with 8 new functions (68 total exported functions).
 
 ## [0.9.0] - 2026-11-22

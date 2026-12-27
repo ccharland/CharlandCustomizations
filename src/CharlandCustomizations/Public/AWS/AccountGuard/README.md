@@ -41,7 +41,7 @@ Each entry has an `AccountId` (12 digits), a `Region` (a region name, or `*` for
 
 An account and region that match no entry are blocked (fail closed). When an exact region entry and a `*` entry both match, the exact region wins, whatever the types are.
 
-The registry is stored in `~/.charlandcustomizations/account-guard.json`. Set `CHAR_ACCOUNTGUARD_PATH` to use another file. It is read once when the module is imported and held in memory. Each PowerShell session has its own copy, so use `Get-CHARAccountGuardEntry -Reload` after an edit made elsewhere. If the file is invalid at import, the module still loads, writes a warning, and the guard blocks until the file is fixed.
+The registry is stored in `~/.charlandcustomizations/account-guard.json`. Set `CHAR_ACCOUNTGUARD_PATH` to use another file. It is read once when the module is imported and held in memory. A relative `CHAR_ACCOUNTGUARD_PATH` is converted to an absolute path when it is read. Each PowerShell session has its own copy, so use `Get-CHARAccountGuardEntry -Reload` after an edit made elsewhere; if the reload fails, the guard blocks until the file is fixed. `Set` and `Remove` re-read the file before writing, so they keep entries added by other sessions. If the file is invalid at import, the module still loads, writes a warning, and the guard blocks until the file is fixed.
 
 ## Usage
 
@@ -54,6 +54,8 @@ $ErrorActionPreference = 'Stop'
 Assert-CHARDestructiveOperationAllowed -Operation 'Delete test stacks' -ProfileName team-dev
 Remove-CFNStack -StackName test-stack -ProfileName team-dev -Force
 ```
+
+A block is thrown with `throw`, so it stops the script even when `$ErrorActionPreference` is `Continue`. The region is resolved in the AWS Tools order: `-Region`, the session default, the named profile, the `[default]` profile, then `AWS_REGION` or `AWS_DEFAULT_REGION`.
 
 For an account that is not in the registry, the block message lists the account alias, the Organizations name, and the caller, and shows the `Set-CHARAccountGuardEntry` command to classify it.
 
