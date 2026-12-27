@@ -585,3 +585,128 @@ Summary:
     "updated_at": "2026-12-26T21:27:55.262-05:00"
   }
 ]
+
+=== Ruleset log [after-develop-non-fast-forward] 2026-12-26T21:50:04.6573039-05:00 ===
+Summary:
+[
+  {
+    "id": 30598901,
+    "name": "Block Malformed Branch Names",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:44.55-05:00",
+    "updated_at": "2026-12-26T21:18:44.622-05:00"
+  },
+  {
+    "id": 30598903,
+    "name": "Block-Malformed-Tags",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:45.014-05:00",
+    "updated_at": "2026-12-26T21:18:45.032-05:00"
+  },
+  {
+    "id": 30598904,
+    "name": "Feature-Tag-Rules",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:45.41-05:00",
+    "updated_at": "2026-12-26T21:18:45.437-05:00"
+  },
+  {
+    "id": 30598905,
+    "name": "Protect-Deployment Tags",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:45.783-05:00",
+    "updated_at": "2026-12-26T21:18:45.841-05:00"
+  },
+  {
+    "id": 30598906,
+    "name": "Start-tag-rule",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:46.222-05:00",
+    "updated_at": "2026-12-26T21:18:46.251-05:00"
+  },
+  {
+    "id": 30599487,
+    "name": "develop",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:32:41.138-05:00",
+    "updated_at": "2026-12-26T21:47:30.623-05:00"
+  },
+  {
+    "id": 30285429,
+    "name": "main",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-22T22:08:06.844-05:00",
+    "updated_at": "2026-12-26T21:27:55.262-05:00"
+  }
+]
+
+=== Ruleset log [after-develop-non-fast-forward-retry] 2026-12-26T21:50:28.9694472-05:00 ===
+Summary:
+[
+  {
+    "id": 30598901,
+    "name": "Block Malformed Branch Names",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:44.55-05:00",
+    "updated_at": "2026-12-26T21:18:44.622-05:00"
+  },
+  {
+    "id": 30598903,
+    "name": "Block-Malformed-Tags",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:45.014-05:00",
+    "updated_at": "2026-12-26T21:18:45.032-05:00"
+  },
+  {
+    "id": 30598904,
+    "name": "Feature-Tag-Rules",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:45.41-05:00",
+    "updated_at": "2026-12-26T21:18:45.437-05:00"
+  },
+  {
+    "id": 30598905,
+    "name": "Protect-Deployment Tags",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:45.783-05:00",
+    "updated_at": "2026-12-26T21:18:45.841-05:00"
+  },
+  {
+    "id": 30598906,
+    "name": "Start-tag-rule",
+    "target": "tag",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:18:46.222-05:00",
+    "updated_at": "2026-12-26T21:18:46.251-05:00"
+  },
+  {
+    "id": 30599487,
+    "name": "develop",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-26T21:32:41.138-05:00",
+    "updated_at": "2026-12-26T21:47:30.623-05:00"
+  },
+  {
+    "id": 30285429,
+    "name": "main",
+    "target": "branch",
+    "enforcement": "active",
+    "created_at": "2026-12-22T22:08:06.844-05:00",
+    "updated_at": "2026-12-26T21:27:55.262-05:00"
+  }
+]
+Ruleset detail (30599487):
+{"id":30599487,"name":"develop","target":"branch","source_type":"Repository","source":"ccharland/CharlandCustomizations","enforcement":"active","conditions":{"ref_name":{"exclude":[],"include":["refs/heads/develop"]}},"rules":[{"type":"deletion"},{"type":"pull_request","parameters":{"required_approving_review_count":0,"dismiss_stale_reviews_on_push":false,"required_reviewers":[],"require_code_owner_review":false,"require_last_push_approval":false,"required_review_thread_resolution":false,"require_extra_approval_for_unattributed_changes":true,"allowed_merge_methods":["merge","squash","rebase"]}},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"Branch Path Policy","integration_id":15368}]}},{"type":"non_fast_forward"}],"node_id":"RRS_lACqUmVwb3NpdG9yec5KX8V0zgHS6T8","created_at":"2026-12-26T21:32:41.138-05:00","updated_at":"2026-12-26T21:47:30.623-05:00","bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}],"current_user_can_bypass":"always","_links":{"self":{"href":"https://api.github.com/repos/ccharland/CharlandCustomizations/rulesets/30599487"},"html":{"href":"https://github.com/ccharland/CharlandCustomizations/rules/30599487"}}}
+Snapshot file: C:\Users\chris\Documents\GitHub\ccharland\CharlandCustomizations\.github\rulesets\snapshots\rulesets-20261226-215030.json
