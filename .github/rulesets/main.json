@@ -1,9 +1,6 @@
 {
-  "id": 30285429,
   "name": "main",
   "target": "branch",
-  "source_type": "Repository",
-  "source": "ccharland/CharlandCustomizations",
   "enforcement": "active",
   "conditions": {
     "ref_name": {
