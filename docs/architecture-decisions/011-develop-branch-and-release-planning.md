@@ -54,30 +54,32 @@ Repeat for the N+2 version.
 
 Order is fixed: `develop`, next-release branch, N+2 branch. Every commit must stay signed.
 
-Record a recovery point for every branch before you start, and bring each local branch level with its remote branch first. A fetch updates only the `origin/*` refs, so a stale local branch could drop commits that someone else pushed.
+Record a recovery point for every branch before you start, and bring each local branch level with its remote branch first. A fetch updates only the `origin/*` refs, so a stale local branch could drop commits that someone else pushed. Take the undo points from the fetched `origin/*` tips, because those are what the remote holds. Local tips may be behind them.
 
 ```bash
 git fetch origin
-git rev-parse develop feature/release-X.Y.Z feature/release-X.Y.W   # note all three SHAs: the undo points
+git rev-parse origin/develop origin/feature/release-X.Y.Z origin/feature/release-X.Y.W   # note all three SHAs: the undo points
 
 git switch develop
-git merge --ff-only origin/develop    # fails if local has unpushed commits; stop and look
+git merge --ff-only origin/develop    # fails if local has diverged; stop and look
+# ff-only also succeeds when local is ahead of the remote, so confirm the tips match
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/develop)" || { echo "develop differs from origin/develop; stop"; false; }
 git rebase origin/main
 git log --show-signature origin/main..HEAD  # every commit shows a good signature
 git push --force-with-lease origin develop
 
 git switch feature/release-X.Y.Z
 git merge --ff-only origin/feature/release-X.Y.Z
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/feature/release-X.Y.Z)" || { echo "release branch differs from origin; stop"; false; }
 git rebase develop
 git log --show-signature develop..HEAD
 git push --force-with-lease origin feature/release-X.Y.Z
 ```
 
-Repeat the second block for the N+2 branch (`feature/release-X.Y.W`). Announce the force push if a pull request is open.
-
+Repeat the second block for the N+2 branch (`feature/release-X.Y.W`), including the tip check. Announce the force push if a pull request is open.
 - Conflicts: fix the files, `git add`, `git rebase --continue`. Do not push until the signature listing is clean.
 - Unsigned commits: `git rebase --exec 'git commit --amend --no-edit -S' origin/main`.
-- Undo: on the affected branch, `git reset --hard <that branch's noted SHA>`, then `git push --force-with-lease` if already pushed.
+- Undo: on the affected branch, `git reset --hard <that branch's noted origin SHA>`, then `git push --force-with-lease` if already pushed.
 - Never use plain `--force`.
 
 ### Promote develop to main
@@ -96,7 +98,7 @@ Do not squash or use "Rebase and merge" for this pull request. Both rewrite comm
 
 ### GitHub settings (owner)
 
-- `develop` ruleset: block deletion only. Do not block non-fast-forward pushes, because the rebase routine force-pushes `develop`.
+- `develop` ruleset: block deletion, require pull requests and the `Branch Path Policy` status check. Add the owner as a bypass actor, scoped to the rebase routine, because it force-pushes `develop`. Without the pull request rule, direct pushes to `develop` would reach `main` under the `develop` to `main` exemption in `Scripts/Test-BranchPathPolicy.ps1` without a checked pull request.
 - Branch name ruleset (`Block Malformed Branch Names`): `refs/heads/develop` must be in its exclude list, or GitHub blocks creating `develop`. Reference copy: `.github/rulesets/Branch-Name-Ruleset.json`. Apply it before creating `develop`.
 - `main` ruleset: the reference copy allows merge commits. If the live ruleset requires linear history, turn that off so the merge commit is allowed.
 - `main` requires branches to be up to date (`strict_required_status_checks_policy`). Rebase `develop` onto `main` before opening the promotion pull request.
