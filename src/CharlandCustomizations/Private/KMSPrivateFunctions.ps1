@@ -4,7 +4,7 @@
 $script:KmsKeyArnPattern = '^arn:aws[a-z-]*:kms:(?<Region>[a-z0-9-]+):(?<Account>\d{12}):key/(?<KeyId>(mrk-)?[0-9a-fA-F-]+)$'
 
 # AWS unique-ID prefixes left behind in a policy when the referenced principal is deleted.
-$script:DeletedPrincipalIdPattern = '^(AIDA|AROA|AGPA|AIPA|ASCA|APKA)[A-Z0-9]{16,}$'
+$script:DeletedPrincipalIdPattern = '^(AIDA|AROA|AGPA|AIPA|ASCA|APKA)[A-Z0-9]{17}$'
 
 function Resolve-CHARKMSKeyArn {
     # Internal helper (not exported): splits a KMS key ARN into Region/Account/KeyId.
