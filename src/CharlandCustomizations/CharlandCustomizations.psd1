@@ -218,6 +218,7 @@ PrivateData = @{
         ReleaseNotes = @'
 1.0.0
 BREAKING CHANGE: Invoke-CHARScriptMultiRegionProfile now has -SuppressEmptyResult on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass -SuppressEmptyResult:$false to restore the old behavior. Error results are still emitted.
+BREAKING CHANGE: Clear-CHARS3Bucket now emits one result object with a Status property (Preview, NoChange, Success or PartialFailure) instead of an Int32 count, and writes status text to the verbose and information streams instead of the success pipeline. A declined confirmation, an invalid or ambiguous bucket, or a -Region that does not match the bucket now throws a terminating error before any delete. -Force skips only the typed confirmation.
 
 Full changelog: https://github.com/ccharland/CharlandCustomizations/blob/main/docs/CHANGELOG.md
 '@
