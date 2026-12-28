@@ -67,6 +67,7 @@ PowerShellVersion = '7.2'
 
 # Modules to import as nested modules of the module specified in RootModule/ModuleToProcess
 NestedModules = @(
+    'Public/AWS/AccountGuard/AccountGuard-Operations.psm1',
     'Public/AWS/ACM/ACM-Customizations.psm1',
     'Public/AWS/Audit/Audit-AWSAccount.psm1',
     'Public/AWS/AWSCustomizations.psm1',
@@ -83,6 +84,8 @@ NestedModules = @(
 
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
 FunctionsToExport = @(
+    'Assert-CHARDestructiveOperationAllowed',
+    'Clear-CHARAccountGuardOverride',
     'Clear-CHARAuthenticodeSignature',
     'Clear-CHARS3Bucket',
     'ConvertTo-CHARHashtable',
@@ -98,6 +101,8 @@ FunctionsToExport = @(
     'Find-CHARKMSKeyPolicyDeletedPrincipal',
     'Find-CHARKMSKeyResource',
     'Find-CHAROpenSecurityGroup',
+    'Get-CHARAccountGuardEntry',
+    'Get-CHARAccountGuardOverride',
     'Get-CHARAccountListFromProfile',
     'Get-CHARACMCertificateInventory',
     'Get-CHARAllEC2Patch',
@@ -118,6 +123,7 @@ FunctionsToExport = @(
     'Get-CHARGlobalAuditReportItem',
     'Get-CHARIAMAuditList',
     'Get-CHARPrincipalPermission',
+    'Grant-CHARAccountGuardOverride',
     'Import-CHARPfxCertificateToACM',
     'Install-CHARGitHook',
     'Install-CHARProfilesFromSource',
@@ -127,8 +133,11 @@ FunctionsToExport = @(
     'Out-CHARAWSNetworkingComponent',
     'Out-CHARAWSSupportingInfo',
     'Out-CHARCFNStackInfo',
+    'Remove-CHARAccountGuardEntry',
     'Remove-CHARExpiredAWSProfile',
+    'Revoke-CHARAccountGuardOverride',
     'Search-CHARPolicyStatement',
+    'Set-CHARAccountGuardEntry',
     'Set-CHARAuthenticodeSignature',
     'Set-CHARAWSEnv',
     'Set-CHARAWSProfileWithMFA',
