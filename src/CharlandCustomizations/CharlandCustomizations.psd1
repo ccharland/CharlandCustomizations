@@ -33,7 +33,7 @@ Copyright = '(c) Christopher Charland. All rights reserved.'
 Description = 'AWS operations toolkit for PowerShell 7 — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows. Includes SSO credential helpers and security group auditing.'
 
 # Minimum version of the PowerShell engine required by this module
-PowerShellVersion = '7.2'
+PowerShellVersion = '7.6'
 
 # Name of the PowerShell host required by this module
 # PowerShellHostName = ''
