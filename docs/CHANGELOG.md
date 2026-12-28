@@ -5,7 +5,10 @@ All notable changes to the CharlandCustomizations module will be documented in t
 ## [Unreleased]
 ### Breaking Changes
 - `Invoke-CHARScriptMultiRegionProfile` — `-SuppressEmptyResult` is now on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass `-SuppressEmptyResult:$false` to restore the old behavior. Error results are still emitted.
+### Changed
+- Minimum PowerShell version is now 7.6 (`PowerShellVersion = '7.6'`, Core edition only). Windows 7 and earlier and Windows PowerShell 5.1 are unsupported. Manifest description, tags, README, installation guide, help and `assets/psgallery-description.md` (#156) now use the same description and include a read-only `Find-CHARCFNStackError` example (#172)
 ### Infrastructure
+- `powershell-version-compat.yml` prints `pwsh --version` on Linux, Windows and macOS runners and asserts `Import-Module` fails on pinned PowerShell 7.5.4 (#172)
 - Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
 - `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
 - `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied

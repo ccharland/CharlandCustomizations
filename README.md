@@ -2,11 +2,11 @@
 
 [![PowerShell Gallery Version](https://img.shields.io/powershellgallery/v/CharlandCustomizations)](https://www.powershellgallery.com/packages/CharlandCustomizations)
 [![PowerShell Gallery Downloads](https://img.shields.io/powershellgallery/dt/CharlandCustomizations)](https://www.powershellgallery.com/packages/CharlandCustomizations)
-[![PowerShell 7.2+](https://img.shields.io/badge/PowerShell-7.2%2B-blue)](https://github.com/PowerShell/PowerShell)
+[![PowerShell 7.6+](https://img.shields.io/badge/PowerShell-7.6%2B-blue)](https://github.com/PowerShell/PowerShell)
 
 ![Project Icon](assets/icon-128.png)
 
-**AWS operations toolkit for PowerShell 7** — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows.
+**Troubleshoot AWS CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.** Missing `AWS.Tools` modules are installed on demand, and commands accept near-miss input and sensible defaults.
 
 ```powershell
 Install-Module CharlandCustomizations -Scope CurrentUser
@@ -59,10 +59,11 @@ I'm also working on building a repeatable build and release process, including c
 Install-Module CharlandCustomizations -Scope CurrentUser
 Import-Module CharlandCustomizations
 
-# Examples
-Find-CHARCFNStackError
-Set-CHARAWSEnv
+# Read-only: list failed stacks and the resources behind the failure
+Find-CHARCFNStackError -RootStackName my-failed-stack -ProfileName my-sso-profile -Region us-east-1
 ```
+
+Requires PowerShell 7.6 or later (Core edition) on Windows, Linux or macOS. Windows PowerShell 5.1 and Windows 7 and earlier are not supported. See [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ## Designed for newcomers
 

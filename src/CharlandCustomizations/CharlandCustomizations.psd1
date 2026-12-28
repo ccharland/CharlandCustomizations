@@ -30,7 +30,7 @@ CompanyName = ''
 Copyright = '(c) Christopher Charland. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'AWS operations toolkit for PowerShell 7 — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows. Includes SSO credential helpers and security group auditing.'
+Description = 'Troubleshoot AWS CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.'
 
 # Minimum version of the PowerShell engine required by this module
 PowerShellVersion = '7.6'
@@ -201,7 +201,8 @@ PrivateData = @{
             'SSM',
             'SSOCredentials',
             'StackDeployment',
-            'StackErrors'
+            'StackErrors',
+            'Troubleshooting'
         )
 
         # A URL to the license for this module.
