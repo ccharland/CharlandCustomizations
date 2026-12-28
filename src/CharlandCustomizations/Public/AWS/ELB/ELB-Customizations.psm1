@@ -207,6 +207,9 @@ function Remove-CHARExpiredELBListenerCertificate {
         if ($null -ne $Detail.NotAfter -and ([DateTime]$Detail.NotAfter) -gt [DateTime]::MinValue) {
           ([DateTime]$Detail.NotAfter).ToUniversalTime()
         }
+        else {
+          Write-Warning "Skipping '$($Detail.CertificateArn)': ACM reports no expiration date."
+        }
       }
 
       # The API accepts only CertificateArn in request objects; a describe-response object also
@@ -344,10 +347,9 @@ function Remove-CHARExpiredELBListenerCertificate {
 
                 # Whether the old default stays attached as a non-default certificate isn't guaranteed,
                 # so re-read the listener and remove it if it is still there.
-                $remainingCertificate = @(Get-ELB2ListenerCertificate -ListenerArn $listener.ListenerArn @awsParams -ErrorAction Stop) |
-                  Where-Object { $_.CertificateArn -eq $certificateArn -and -not $_.IsDefault } |
-                  Select-Object -First 1
-                if ($remainingCertificate) {
+                $remainingCertificates = @(Get-ELB2ListenerCertificate -ListenerArn $listener.ListenerArn @awsParams -ErrorAction Stop |
+                  Where-Object { $_.CertificateArn -eq $certificateArn })
+                if ($remainingCertificates.Count -gt 0 -and -not ($remainingCertificates | Where-Object { $_.IsDefault })) {
                   Remove-ELB2ListenerCertificate -ListenerArn $listener.ListenerArn -Certificate (& $newCertificateRequest $certificateArn) -Force @awsParams -ErrorAction Stop
                 }
                 $action = 'DefaultReplaced'

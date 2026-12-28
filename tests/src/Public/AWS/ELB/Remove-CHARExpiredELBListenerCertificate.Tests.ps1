@@ -13,7 +13,12 @@ BeforeAll {
         'Get-ACMCertificateList'
     foreach ($commandName in $stubNames) {
         if (-not (Get-Command $commandName -ErrorAction SilentlyContinue)) {
-            Set-Item -Path "function:global:$commandName" -Value { } -Force
+            Set-Item -Path "function:global:$commandName" -Value {
+                [CmdletBinding()]
+                param($CertificateArn, $LoadBalancerArn, $ListenerArn, $Certificate, $Includes_KeyType,
+                    $CertificateStatus, $Region, $ProfileName, $AccessKey, $SecretKey, $SessionToken,
+                    $Credential, $NetworkCredential, $ProfileLocation, $EndpointUrl, [switch]$Force)
+            } -Force
             $script:createdCommandStubs = @($script:createdCommandStubs) + $commandName
         }
     }
