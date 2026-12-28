@@ -221,30 +221,35 @@ function Set-CHARAccountGuardEntry {
             # Read-modify-write against the current file, not the import-time cache, so another
             # session's newer entries are kept. An unreadable file stops here unless -Force is given.
             # The cache changes only after the write succeeds.
-            try {
-                $current = Read-AccountGuardFile -Path $path
-            }
-            catch {
-                if (-not $Force) { throw }
-                Write-Verbose "Replacing unreadable registry file '$path' because -Force was given."
-                $current = @()
-            }
-            $newList = [System.Collections.Generic.List[object]]::new()
-            foreach ($e in $current) {
-                if (-not ($e.AccountId -eq $v.AccountId -and $e.Region -ieq $v.Region)) { $newList.Add($e) }
-            }
-            $entry = New-AccountGuardEntry -AccountId $v.AccountId -Region $v.Region -Type $v.Type
-            $newList.Add($entry)
-            $sorted = @($newList | Sort-Object -Property AccountId, Region)
+            # The whole read-modify-replace runs under a per-path cross-process lock.
+            Invoke-AccountGuardLocked -Path $path -ScriptBlock {
+                try {
+                    $current = Read-AccountGuardFile -Path $path
+                }
+                catch {
+                    # Fail closed: the cache stays failed until a write succeeds.
+                    Set-AccountGuardCacheFailed -Path $path -Message $_.Exception.Message
+                    if (-not $Force) { throw }
+                    Write-Verbose "Replacing unreadable registry file '$path' because -Force was given."
+                    $current = @()
+                }
+                $newList = [System.Collections.Generic.List[object]]::new()
+                foreach ($e in $current) {
+                    if (-not ($e.AccountId -eq $v.AccountId -and $e.Region -ieq $v.Region)) { $newList.Add($e) }
+                }
+                $entry = New-AccountGuardEntry -AccountId $v.AccountId -Region $v.Region -Type $v.Type
+                $newList.Add($entry)
+                $sorted = @($newList | Sort-Object -Property AccountId, Region)
 
-            Write-AccountGuardFile -Path $path -Entries $sorted
-            $list = [System.Collections.Generic.List[object]]::new()
-            foreach ($e in $sorted) { $list.Add($e) }
-            $script:AccountGuardCache.Path = $path
-            $script:AccountGuardCache.Entries = $list
-            $script:AccountGuardCache.Failed = $false
-            $script:AccountGuardCache.Error = $null
-            if ($PassThru) { Copy-AccountGuardEntry -Entry $entry }
+                Write-AccountGuardFile -Path $path -Entries $sorted
+                $list = [System.Collections.Generic.List[object]]::new()
+                foreach ($e in $sorted) { $list.Add($e) }
+                $script:AccountGuardCache.Path = $path
+                $script:AccountGuardCache.Entries = $list
+                $script:AccountGuardCache.Failed = $false
+                $script:AccountGuardCache.Error = $null
+                if ($PassThru) { Copy-AccountGuardEntry -Entry $entry }
+            }
         }
     }
 }
@@ -303,9 +308,16 @@ function Remove-CHARAccountGuardEntry {
         $path = $script:AccountGuardCache.Path
         if (-not $path) { $path = Get-AccountGuardPath }
 
-        # Do not rewrite a file the module could not read. A repaired file is read into a
-        # local list only; the cache changes after an approved, successful write.
-        $view = if ($script:AccountGuardCache.Failed) { Read-AccountGuardFile -Path $path } else { $script:AccountGuardCache.Entries }
+        # The existence check reads a fresh local snapshot, so an entry added by another session is
+        # found. Nothing read here is committed to the cache; that happens after an approved, successful
+        # write. An unreadable file fails closed.
+        try {
+            $view = Read-AccountGuardFile -Path $path
+        }
+        catch {
+            Set-AccountGuardCacheFailed -Path $path -Message $_.Exception.Message
+            throw
+        }
 
         $existing = $view |
             Where-Object { $_.AccountId -eq $v.AccountId -and $_.Region -ieq $v.Region } |
@@ -317,16 +329,30 @@ function Remove-CHARAccountGuardEntry {
         }
 
         if ($PSCmdlet.ShouldProcess("$($v.AccountId)/$($v.Region)", 'Remove Account Guard entry')) {
-            # Read-modify-write against the current file so another session's changes are kept.
-            $current = Read-AccountGuardFile -Path $path
-            $remaining = @($current | Where-Object { -not ($_.AccountId -eq $v.AccountId -and $_.Region -ieq $v.Region) })
-            Write-AccountGuardFile -Path $path -Entries $remaining
-            $list = [System.Collections.Generic.List[object]]::new()
-            foreach ($e in $remaining) { $list.Add($e) }
-            $script:AccountGuardCache.Path = $path
-            $script:AccountGuardCache.Entries = $list
-            $script:AccountGuardCache.Failed = $false
-            $script:AccountGuardCache.Error = $null
+            # Read-modify-replace under a per-path cross-process lock, so another session's changes are kept.
+            Invoke-AccountGuardLocked -Path $path -ScriptBlock {
+                try {
+                    $current = Read-AccountGuardFile -Path $path
+                }
+                catch {
+                    Set-AccountGuardCacheFailed -Path $path -Message $_.Exception.Message
+                    throw
+                }
+                $remaining = @($current | Where-Object { -not ($_.AccountId -eq $v.AccountId -and $_.Region -ieq $v.Region) })
+                if ($remaining.Count -eq @($current).Count) {
+                    # Another session removed it between the check and the lock.
+                    $msg = "No Account Guard entry for account $($v.AccountId) and region $($v.Region)."
+                    Write-Error -Message $msg -ErrorId 'CHARAccountGuard.EntryNotFound' -Category ObjectNotFound -TargetObject "$($v.AccountId)/$($v.Region)"
+                    return
+                }
+                Write-AccountGuardFile -Path $path -Entries $remaining
+                $list = [System.Collections.Generic.List[object]]::new()
+                foreach ($e in $remaining) { $list.Add($e) }
+                $script:AccountGuardCache.Path = $path
+                $script:AccountGuardCache.Entries = $list
+                $script:AccountGuardCache.Failed = $false
+                $script:AccountGuardCache.Error = $null
+            }
         }
     }
 }
@@ -652,7 +678,9 @@ function Assert-CHARDestructiveOperationAllowed {
     .PARAMETER Region
         AWS region of the operation. Without it, the region is resolved in the order
         AWS Tools uses: the session default region, the named profile, the [default]
-        profile, then AWS_REGION or AWS_DEFAULT_REGION.
+        profile, the legacy 'AWS PS Default' profile, AWS_REGION or AWS_DEFAULT_REGION,
+        then EC2 instance metadata. The caller's stored region and credentials
+        (Set-DefaultAWSRegion, Set-AWSCredential) are honored.
 
     .PARAMETER ProfileName
         AWS credential profile name.
@@ -756,12 +784,32 @@ function Assert-CHARDestructiveOperationAllowed {
     )
 
     begin {
+        # Blocks must stop the caller even with -ErrorAction SilentlyContinue or Ignore.
+        $ErrorActionPreference = 'Stop'
         'Get-STSCallerIdentity' | Test-CHARAWSCmdlet | Out-Null
         $awsParams = New-AWSParamSplat -BoundParameters $PSBoundParameters
+
+        # AWS Tools also reads the session variables for stored credentials and region from the
+        # caller's scope. A nested module cannot see a caller's local copy by name, so read it
+        # through the cmdlet and check the same context the next AWS command will use.
+        $callerRegion = $PSCmdlet.GetVariableValue('StoredAWSRegion')
+        if ($callerRegion -and $callerRegion.PSObject.Properties['SystemName']) { $callerRegion = $callerRegion.SystemName }
+        $effectiveProfile = $ProfileName
+        if (-not ($PSBoundParameters.ContainsKey('ProfileName') -or $PSBoundParameters.ContainsKey('AccessKey') -or $PSBoundParameters.ContainsKey('Credential'))) {
+            $callerCredentials = $PSCmdlet.GetVariableValue('StoredAWSCredentials')
+            if ($callerCredentials -is [string] -and $callerCredentials) {
+                $awsParams['ProfileName'] = $callerCredentials
+                $effectiveProfile = $callerCredentials
+            }
+            elseif ($null -ne $callerCredentials -and $callerCredentials -isnot [string]) {
+                $awsParams['Credential'] = $callerCredentials
+            }
+        }
         $opText = if ($Operation) { $Operation } else { 'destructive operation' }
     }
 
     end {
+        $ErrorActionPreference = 'Stop'
         # 1. A registry that could not be loaded always blocks. Overrides cannot pass this.
         if ($script:AccountGuardCache.Failed) {
             $msg = "Blocked: $opText. The Account Guard registry could not be loaded from '$($script:AccountGuardCache.Path)': $($script:AccountGuardCache.Error) Fix the file, then run Get-CHARAccountGuardEntry -Reload."
@@ -777,22 +825,30 @@ function Assert-CHARDestructiveOperationAllowed {
             throw (New-AccountGuardErrorRecord -Message $msg -TargetObject $null)
         }
         # Region precedence matches AWS Tools for PowerShell: -Region, then the session default
-        # (Set-DefaultAWSRegion), then the named profile, then the [default] profile, then the
-        # AWS_REGION / AWS_DEFAULT_REGION environment variables.
+        # (the caller's stored region, then Set-DefaultAWSRegion), then the named profile, then the
+        # [default] profile, then the legacy 'AWS PS Default' profile, then the region environment
+        # variables, then EC2 instance metadata.
         $resolvedRegion = $null
         if ($Region) { $resolvedRegion = $Region }
+        if (-not $resolvedRegion -and $callerRegion) { $resolvedRegion = [string]$callerRegion }
         if (-not $resolvedRegion -and (Get-Command -Name 'Get-DefaultAWSRegion' -ErrorAction SilentlyContinue)) {
             $resolvedRegion = (Get-DefaultAWSRegion -ErrorAction SilentlyContinue).Region
         }
-        if (-not $resolvedRegion -and $ProfileName) {
-            $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName $ProfileName -ProfileLocation $ProfileLocation
+        if (-not $resolvedRegion -and $effectiveProfile) {
+            $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName $effectiveProfile -ProfileLocation $ProfileLocation
         }
         if (-not $resolvedRegion) {
             $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName 'default' -ProfileLocation $ProfileLocation
         }
         if (-not $resolvedRegion) {
+            $resolvedRegion = Get-AccountGuardProfileRegion -ProfileName 'AWS PS Default' -ProfileLocation $ProfileLocation
+        }
+        if (-not $resolvedRegion) {
             if ($env:AWS_REGION) { $resolvedRegion = $env:AWS_REGION }
             elseif ($env:AWS_DEFAULT_REGION) { $resolvedRegion = $env:AWS_DEFAULT_REGION }
+        }
+        if (-not $resolvedRegion) {
+            $resolvedRegion = Get-AccountGuardImdsRegion
         }
         $context = [pscustomobject]@{
             AccountId    = [string]$caller.Account
@@ -857,7 +913,7 @@ function Assert-CHARDestructiveOperationAllowed {
         }
 
         # 6. Unclassified: gather identifiers to help the operator decide, then block or confirm.
-        $identity = Get-AccountGuardIdentity -Context $context -AwsParams $awsParams -ProfileName $ProfileName
+        $identity = Get-AccountGuardIdentity -Context $context -AwsParams $awsParams -ProfileName $effectiveProfile
         $setRegion = if ($context.Region) { $context.Region } else { '<region>' }
         $detail = Format-AccountGuardIdentity -Identity $identity
         $msg = "Blocked: $opText in account $($context.AccountId) ($regionText).$([Environment]::NewLine)Reason: the account and region are not in the Account Guard registry.$([Environment]::NewLine)Identity:$([Environment]::NewLine)$detail$([Environment]::NewLine)To classify it: Set-CHARAccountGuardEntry -AccountId $($context.AccountId) -Region $setRegion -Type <Production|Development|Sandbox>"

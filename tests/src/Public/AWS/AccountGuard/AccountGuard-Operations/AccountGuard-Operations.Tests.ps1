@@ -279,6 +279,7 @@ public class CharAccountGuardTestHost : PSHost {
             $env:AWS_DEFAULT_REGION = $null
             Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { $null }
             Mock -ModuleName $script:ModuleName Get-DefaultAWSRegion { $null }
+            Mock -ModuleName $script:ModuleName Get-AccountGuardImdsRegion { $null }
         }
         AfterEach {
             $env:AWS_REGION = $script:SavedRegionEnv[0]
@@ -304,6 +305,28 @@ public class CharAccountGuardTestHost : PSHost {
             $env:AWS_REGION = 'us-east-1'
             (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'eu-west-1'
         }
+        It 'uses the legacy AWS PS Default profile after the default profile and before the environment' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { 'us-west-2' } -ParameterFilter { $ProfileName -eq 'AWS PS Default' }
+            $env:AWS_REGION = 'us-east-1'
+            (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'us-west-2'
+        }
+        It 'uses EC2 metadata only after the environment is empty' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardImdsRegion { 'eu-west-1' }
+            (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'eu-west-1'
+            $env:AWS_REGION = 'us-west-2'
+            (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'us-west-2'
+        }
+        It 'uses the caller local StoredAWSRegion, which a nested module cannot see by name' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { 'us-west-2' }
+            $StoredAWSRegion = 'us-east-1'
+            { Assert-CHARDestructiveOperationAllowed } | Should -Throw '*Production*'
+        }
+        It 'uses the caller local StoredAWSCredentials profile for the identity call and region' {
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { 'us-east-1' } -ParameterFilter { $ProfileName -eq 'prod-profile' }
+            $StoredAWSCredentials = 'prod-profile'
+            { Assert-CHARDestructiveOperationAllowed } | Should -Throw '*Production*'
+            Should -Invoke -ModuleName $script:ModuleName Get-STSCallerIdentity -ParameterFilter { $ProfileName -eq 'prod-profile' }
+        }
         It 'falls back to AWS_REGION, then AWS_DEFAULT_REGION' {
             $env:AWS_DEFAULT_REGION = 'us-west-2'
             (Assert-CHARDestructiveOperationAllowed -PassThru).Region | Should -Be 'us-west-2'
@@ -313,25 +336,54 @@ public class CharAccountGuardTestHost : PSHost {
     }
 
     Context 'block paths terminate the script' {
-        It 'skips the next command under ErrorActionPreference Continue' -ForEach @(
-            @{ Case = 'Production'; Setup = { Set-CHARAccountGuardEntry -AccountId '111111111111' -Region us-east-1 -Type Production -Confirm:$false } }
-            @{ Case = 'Unclassified'; Setup = { } }
-            @{ Case = 'registry failed'; Setup = { InModuleScope 'AccountGuard-Operations' { $script:AccountGuardCache.Failed = $true; $script:AccountGuardCache.Error = 'x' } } }
-            @{ Case = 'identity failed'; Setup = { Mock -ModuleName 'AccountGuard-Operations' Get-STSCallerIdentity { throw 'no creds' } } }
-        ) {
-            & $Setup
-            $script:Deleted = $false
-            $caught = $null
-            try {
-                & {
-                    $ErrorActionPreference = 'Continue'
-                    Assert-CHARDestructiveOperationAllowed -Region us-east-1
-                    $script:Deleted = $true
-                }
+        BeforeAll {
+            # Runs the guard with no script-level try/catch in an isolated runspace, then reads a marker
+            # that stands for the next destructive command. Errors are read at the host boundary.
+            $script:RunUnprotected = {
+                param([string]$Preference, [string]$Common, [bool]$StsFails)
+                $ps = [powershell]::Create()
+                $null = $ps.AddScript({
+                        param($ModulePath, $Preference, $Common, $StsFails)
+                        $global:StsFails = $StsFails
+                        function global:Get-STSCallerIdentity {
+                            if ($global:StsFails) { throw 'no creds' }
+                            [pscustomobject]@{ Account = '111111111111'; Arn = 'arn:aws:sts::111111111111:role/x'; UserId = 'U' }
+                        }
+                        function global:Get-IAMAccountAlias { 'team-dev' }
+                        function global:Get-ORGAccount { $null }
+                        Import-Module $ModulePath -Force
+                        $global:Deleted = $false
+                        $ErrorActionPreference = $Preference
+                        if ($Common) { Assert-CHARDestructiveOperationAllowed -Region us-east-1 -ErrorAction $Common }
+                        else { Assert-CHARDestructiveOperationAllowed -Region us-east-1 }
+                        $global:Deleted = $true
+                    }).AddArgument($script:ModulePath).AddArgument($Preference).AddArgument($Common).AddArgument($StsFails)
+                $threw = $false
+                try { $null = $ps.Invoke() } catch { $threw = $true }
+                $deleted = [bool]$ps.Runspace.SessionStateProxy.GetVariable('Deleted')
+                $errs = @($ps.Streams.Error).Count
+                $ps.Dispose()
+                [pscustomobject]@{ Deleted = $deleted; Threw = $threw; Errors = $errs }
             }
-            catch { $caught = $_ }
-            $script:Deleted | Should -BeFalse
-            $caught.FullyQualifiedErrorId | Should -BeLike 'CHARAccountGuard.Blocked*'
+        }
+
+        It 'skips the next command: <Case> with preference <Preference> and -ErrorAction <Common>' -ForEach @(
+            foreach ($mode in @(
+                    @{ Preference = 'Continue'; Common = '' }
+                    @{ Preference = 'Continue'; Common = 'SilentlyContinue' }
+                    @{ Preference = 'Continue'; Common = 'Ignore' }
+                    @{ Preference = 'SilentlyContinue'; Common = '' }
+                )) {
+                @{ Case = 'Production'; Json = '{"Version":1,"Entries":[{"AccountId":"111111111111","Region":"us-east-1","Type":"Production"}]}'; StsFails = $false } + $mode
+                @{ Case = 'Unclassified'; Json = '{"Version":1,"Entries":[]}'; StsFails = $false } + $mode
+                @{ Case = 'registry failed'; Json = 'not json'; StsFails = $false } + $mode
+                @{ Case = 'identity failed'; Json = '{"Version":1,"Entries":[]}'; StsFails = $true } + $mode
+            }
+        ) {
+            Set-Content -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -Value $Json
+            $o = & $script:RunUnprotected $Preference $Common $StsFails
+            $o.Deleted | Should -BeFalse
+            ($o.Threw -or $o.Errors -gt 0) | Should -BeTrue
         }
     }
 
@@ -352,6 +404,9 @@ public class CharAccountGuardTestHost : PSHost {
             $setup = {
                 param($ModulePath)
                 function global:Get-STSCallerIdentity { [pscustomobject]@{ Account = '111111111111'; Arn = 'arn:aws:sts::111111111111:role/x'; UserId = 'U' } }
+                # Offline: the optional identity lookups must never reach real AWS from this runspace.
+                function global:Get-IAMAccountAlias { 'team-dev' }
+                function global:Get-ORGAccount { [pscustomobject]@{ Name = 'Team Dev'; Arn = 'arn:aws:organizations::999999999999:account/o-abc123/111111111111' } }
                 Import-Module $ModulePath -Force
                 & (Get-Module 'AccountGuard-Operations') { function script:Test-AccountGuardInteractive { $true } }
             }

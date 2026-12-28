@@ -53,6 +53,10 @@ Describe 'Assert-CHARDestructiveOperationAllowed' -Tag 'Unit' {
     Context 'Resolve the context' {
         BeforeEach {
             Set-CHARAccountGuardEntry -AccountId $Acct -Region '*' -Type Development -Confirm:$false
+            # Keep every higher-priority region source empty, so the host's real AWS setup cannot leak in.
+            Mock -ModuleName $script:ModuleName Get-DefaultAWSRegion { $null }
+            Mock -ModuleName $script:ModuleName Get-AccountGuardProfileRegion { $null }
+            Mock -ModuleName $script:ModuleName Get-AccountGuardImdsRegion { $null }
         }
 
         It 'passes the AWS common parameters to the caller identity call' {

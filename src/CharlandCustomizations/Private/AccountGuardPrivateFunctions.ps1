@@ -47,9 +47,20 @@ function Test-AccountGuardInteractive {
     if ($null -eq $Host -or $null -eq $Host.UI -or $Host.Name -eq 'Default Host') { return $false }
     $argv = [Environment]::GetCommandLineArgs()
     foreach ($a in $argv) {
-        if ($a -match '^[-/]noni') { return $false }
+        if (Test-AccountGuardNonInteractiveArgument -Argument $a) { return $false }
     }
     return $true
+}
+
+function Test-AccountGuardNonInteractiveArgument {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Argument
+    )
+
+    # PowerShell accepts '-', '--', '/' and the Unicode dashes (en, em, horizontal bar) as parameter prefixes.
+    return ($Argument -match '^[-/\u2013\u2014\u2015]{1,2}noni')
 }
 
 function Test-AccountGuardEntryValue {
@@ -119,12 +130,17 @@ function Read-AccountGuardFile {
         [Parameter(Mandatory)][string]$Path
     )
 
+    # Only a genuinely missing path is an empty registry. A directory is a load failure.
+    if (Test-Path -LiteralPath $Path -PathType Container) {
+        throw "Account Guard registry path '$Path' is a directory, not a file."
+    }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         return , @()
     }
     try {
         $raw = Get-Content -LiteralPath $Path -Raw -Encoding utf8 -ErrorAction Stop
-        $doc = $raw | ConvertFrom-Json -ErrorAction Stop
+        # -NoEnumerate keeps a JSON array root as an array, so it is rejected below.
+        $doc = ConvertFrom-Json -InputObject $raw -NoEnumerate -ErrorAction Stop
         if ($null -eq $doc -or $doc -isnot [pscustomobject]) {
             throw 'The file must contain a JSON object with an Entries array.'
         }
@@ -159,6 +175,9 @@ function Write-AccountGuardFile {
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Entries
     )
 
+    if (Test-Path -LiteralPath $Path -PathType Container) {
+        throw "Account Guard registry path '$Path' is a directory, not a file."
+    }
     $dir = Split-Path -Path $Path -Parent
     if ($dir -and -not (Test-Path -LiteralPath $dir)) {
         $null = New-Item -ItemType Directory -Path $dir -Force
@@ -187,6 +206,60 @@ function Write-AccountGuardFile {
         if (Test-Path -LiteralPath $tmp) {
             Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
         }
+    }
+}
+
+function Set-AccountGuardCacheFailed {
+    # Fail closed: a registry that cannot be read must not leave old entries in force.
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Edits in-memory state only. Callers gate the state change with ShouldProcess.')]
+    [CmdletBinding()]
+    [OutputType([void])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Message
+    )
+
+    $script:AccountGuardCache.Path = $Path
+    $script:AccountGuardCache.Entries = [System.Collections.Generic.List[object]]::new()
+    $script:AccountGuardCache.Failed = $true
+    $script:AccountGuardCache.Error = $Message
+}
+
+function Invoke-AccountGuardLocked {
+    # Runs a script block while holding an exclusive, cross-process lock for one registry path,
+    # so a whole read-modify-replace cannot interleave with another session's.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][scriptblock]$ScriptBlock,
+        [int]$TimeoutSeconds = 15
+    )
+
+    $dir = Split-Path -Path $Path -Parent
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+        $null = New-Item -ItemType Directory -Path $dir -Force
+    }
+    $lockPath = "$Path.lock"
+    $deadline = [datetime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $stream = $null
+    while ($null -eq $stream) {
+        try {
+            $stream = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate,
+                [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        }
+        catch [System.IO.IOException] {
+            if ([datetime]::UtcNow -ge $deadline) {
+                throw "Account Guard registry '$Path' is locked by another session. Try again."
+            }
+            Start-Sleep -Milliseconds 50
+        }
+    }
+    try {
+        & $ScriptBlock
+    }
+    finally {
+        $stream.Dispose()
     }
 }
 
@@ -312,6 +385,9 @@ function Get-AccountGuardProfileRegion {
         Write-Verbose "SDK profile lookup unavailable: $($_.Exception.Message)"
     }
 
+    # AWS Tools uses only the supplied store when -ProfileLocation is given, so never read the default config then.
+    if ($ProfileLocation) { return $null }
+
     # Fallback: read the region key from the AWS config file.
     $configPath = if ($env:AWS_CONFIG_FILE) { $env:AWS_CONFIG_FILE } else { Join-Path (Join-Path $HOME '.aws') 'config' }
     if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { return $null }
@@ -322,6 +398,24 @@ function Get-AccountGuardProfileRegion {
         if ($t.StartsWith('[')) { $inside = ($t -ieq $header); continue }
         if ($inside -and $t -match '^region\s*=\s*(\S+)') { return $Matches[1] }
     }
+    return $null
+}
+
+function Get-AccountGuardImdsRegion {
+    # Separate function so tests can mock the EC2 metadata lookup. AWS Tools uses it as the last region source.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    if ($env:AWS_EC2_METADATA_DISABLED -eq 'true') { return $null }
+    try {
+        $type = 'Amazon.Util.EC2InstanceMetadata' -as [type]
+        if ($type) {
+            $r = $type::Region
+            if ($r) { return $r.SystemName }
+        }
+    }
+    catch { Write-Verbose "EC2 metadata region lookup skipped: $($_.Exception.Message)" }
     return $null
 }
 

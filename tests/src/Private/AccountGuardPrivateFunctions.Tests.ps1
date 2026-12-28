@@ -121,6 +121,57 @@ It 'Get-AccountGuardProfileRegion reads the region from a config file' {
     }
     finally { $env:AWS_CONFIG_FILE = $saved }
 }
+It 'Test-AccountGuardNonInteractiveArgument recognizes every accepted dash form' -ForEach @(
+    @{ Arg = '-NonInteractive' }, @{ Arg = '-noni' }, @{ Arg = '--NonInteractive' }, @{ Arg = '/NonInteractive' }
+    @{ Arg = "$([char]0x2013)NonInteractive" }, @{ Arg = "$([char]0x2014)NonInteractive" }, @{ Arg = "$([char]0x2015)NonInteractive" }
+) {
+    InModuleScope $script:ModuleName -Parameters @{ A = $Arg } { Test-AccountGuardNonInteractiveArgument -Argument $A } | Should -BeTrue
+}
+It 'Test-AccountGuardNonInteractiveArgument ignores other arguments' -ForEach @(
+    @{ Arg = '-NoLogo' }, @{ Arg = '-File' }, @{ Arg = 'NonInteractive' }, @{ Arg = '' }
+) {
+    InModuleScope $script:ModuleName -Parameters @{ A = $Arg } { Test-AccountGuardNonInteractiveArgument -Argument $A } | Should -BeFalse
+}
+It 'treats a directory at the registry path as a load failure, not an empty registry' {
+    $null = New-Item -ItemType Directory -Path $env:CHAR_ACCOUNTGUARD_PATH
+    { Get-CHARAccountGuardEntry -Reload } | Should -Throw '*is a directory*'
+    InModuleScope $script:ModuleName { $script:AccountGuardCache.Failed } | Should -BeTrue
+}
+It 'refuses to write to a directory path, including with -Force' {
+    $null = New-Item -ItemType Directory -Path $env:CHAR_ACCOUNTGUARD_PATH
+    { Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Confirm:$false } | Should -Throw '*is a directory*'
+    { Set-CHARAccountGuardEntry -AccountId $Acct -Region us-east-1 -Type Production -Force -Confirm:$false } | Should -Throw '*is a directory*'
+    Test-Path -LiteralPath $env:CHAR_ACCOUNTGUARD_PATH -PathType Container | Should -BeTrue
+}
+It 'rejects a singleton array that contains a valid registry object' {
+    Set-Content $env:CHAR_ACCOUNTGUARD_PATH '[{"Version":1,"Entries":[{"AccountId":"111111111111","Region":"us-east-1","Type":"Development"}]}]'
+    { Get-CHARAccountGuardEntry -Reload } | Should -Throw '*Entries array*'
+}
+It 'Invoke-AccountGuardLocked holds an exclusive lock and times out for a second holder' {
+    $r = InModuleScope $script:ModuleName -Parameters @{ P = $env:CHAR_ACCOUNTGUARD_PATH } {
+        Invoke-AccountGuardLocked -Path $P -ScriptBlock {
+            try { Invoke-AccountGuardLocked -Path $P -TimeoutSeconds 1 -ScriptBlock { 'inner ran' } } catch { $_.Exception.Message }
+        }
+    }
+    $r | Should -BeLike '*locked by another session*'
+}
+It 'Invoke-AccountGuardLocked releases the lock after the script block' {
+    InModuleScope $script:ModuleName -Parameters @{ P = $env:CHAR_ACCOUNTGUARD_PATH } {
+        Invoke-AccountGuardLocked -Path $P -ScriptBlock { 'first' }
+        Invoke-AccountGuardLocked -Path $P -TimeoutSeconds 1 -ScriptBlock { 'second' }
+    } | Should -Be @('first', 'second')
+}
+It 'Get-AccountGuardProfileRegion ignores the default config when a profile location is given' {
+    $cfg = Join-Path $TestDrive 'aws-config-default'
+    Set-Content $cfg "[default]`nregion = us-west-2`n"
+    $saved = $env:AWS_CONFIG_FILE
+    $env:AWS_CONFIG_FILE = $cfg
+    try {
+        InModuleScope $script:ModuleName { Get-AccountGuardProfileRegion -ProfileName 'default' } | Should -Be 'us-west-2'
+        InModuleScope $script:ModuleName { Get-AccountGuardProfileRegion -ProfileName 'default' -ProfileLocation (Join-Path $TestDrive 'other-credentials') } | Should -BeNullOrEmpty
+    }
+    finally { $env:AWS_CONFIG_FILE = $saved }
+}
 It 'Find-AccountGuardOverride removes expired Overrides' {
     InModuleScope $script:ModuleName {
         $script:AccountGuardOverrides.Add([pscustomobject]@{
