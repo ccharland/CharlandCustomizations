@@ -65,6 +65,15 @@ Find-CHARCFNStackError -RootStackName my-failed-stack -ProfileName my-sso-profil
 
 Requires PowerShell 7.6 or later (Core edition) on Windows, Linux or macOS. Windows PowerShell 5.1 and Windows 7 and earlier are not supported. See [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
+## Upgrading to 1.0.0
+
+`Invoke-CHARScriptMultiRegionProfile` now has `-SuppressEmptyResult` on by default. A profile and region combination whose script block returns no data no longer emits an empty tracking object, and errors are still emitted with the `Error` property set. To get one row for every combination as before, pass `-SuppressEmptyResult:$false`:
+
+```powershell
+Invoke-CHARScriptMultiRegionProfile -ProfileName dev, prod -Region us-east-1, eu-west-1 `
+    -ScriptBlock { Get-S3Bucket } -IncludeRegion -SuppressEmptyResult:$false
+```
+
 ## Designed for newcomers
 
 You don't need to know the AWS Tools for PowerShell module layout to get started.
