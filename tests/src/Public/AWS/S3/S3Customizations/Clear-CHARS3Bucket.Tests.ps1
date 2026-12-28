@@ -30,6 +30,8 @@ Describe 'Clear-CHARS3Bucket' -Tag 'Unit' {
 
         Mock Remove-S3Object {} -ModuleName S3Customizations
         Mock Remove-S3Bucket {} -ModuleName S3Customizations
+        Mock Test-S3Bucket { $true } -ModuleName S3Customizations
+        Mock Get-S3BucketLocation { [PSCustomObject]@{ Value = 'us-east-1' } } -ModuleName S3Customizations
         Mock Read-Host { return 'test-bucket' } -ModuleName S3Customizations
     }
 
