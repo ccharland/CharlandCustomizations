@@ -9,7 +9,6 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied
 - Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
 
-
 ## [1.1.0] - 2026-12-27
 ### Added
 - `KMS-Customizations.psm1` — new nested module under `Public/AWS/KMS/` with read-only KMS audit functions (#85)
@@ -18,15 +17,23 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - Private helper `Test-CHARConfigRecordedPrincipal` — reusable check of whether Config recorded an IAM user or role and whether it was deleted (#85)
 - Private helper file `Private/KMSPrivateFunctions.ps1` with the per-service usage scanners (#85)
 - Pester tests for the KMS module, the usage scanners (`tests/src/Private/KMSPrivateFunctions.Tests.ps1`) and the Config helper (#85)
-- `docs/KMS-Customizations.md
+- `docs/KMS-Customizations.md` — documents the KMS audit module (#85)
 - `Copy-CHARSSMDocument` — copies AWS Systems Manager documents between accounts and regions in the new `SSM-Customizations.psm1` nested module, backed by private helpers in `Private/SSMPrivateFunctions.ps1`. `DocumentName` accepts wildcards, `-DocumentVersion` accepts a number, `$DEFAULT`, `$LATEST` or `All`, `-Force` adds a version to an existing destination document, and `-IncludeTag` and `-IncludePermission` copy tags and sharing. Supports `-WhatIf`.
 - `Copy-CHARSSMDocument` reviews: `-NewDocumentName` is rejected before any write when the whole selection (including pipeline input) covers more than one document, a failure to set the default version marks the result Failed, a null attachment collection no longer counts as attachments, an unshared document reports "No sharing entries to copy", and `-IncludePermission` shares in batches of 20 accounts
 - Pester tests for `Copy-CHARSSMDocument` and manifest assertions for the SSM nested module
 - Kiro spec documents for the `charlandcustomizations-create-a-powershell-module` feature
+- Account Guard nested module, `Public/AWS/AccountGuard/AccountGuard-Operations.psm1`, with private helpers in `Private/AccountGuardPrivateFunctions.ps1`. A per-user registry of account, region, and type (`Production`, `Development`, `Sandbox`) stored in `~/.charlandcustomizations/account-guard.json` (override with `CHAR_ACCOUNTGUARD_PATH`) and loaded once at module import.
+- `Get-CHARAccountGuardEntry`, `Set-CHARAccountGuardEntry`, `Remove-CHARAccountGuardEntry` — maintain the registry.
+- `Assert-CHARDestructiveOperationAllowed` — call before a destructive operation; blocks (error ID `CHARAccountGuard.Blocked`) unless the current account and region are Development or Sandbox. Unknown accounts are blocked and the message shows the account alias, Organizations name, and caller to help classify them.
+- `Grant-CHARAccountGuardOverride`, `Get-CHARAccountGuardOverride`, `Revoke-CHARAccountGuardOverride`, `Clear-CHARAccountGuardOverride` — temporary, counted, optionally time-boxed overrides that live in session memory only and never change the registry.
+- Pester tests in `tests/Unit/AWS/AccountGuard-Operations.Tests.ps1`.
+- Kiro spec documents for the `create-a-powershell-module-to` feature.
 - `ELB-Customizations.psm1` — new nested module under `Public/AWS/ELB/` for Elastic Load Balancing (ALB/NLB) functions
 - `Remove-CHARExpiredELBListenerCertificate` — finds expired ACM certificates on ALB/NLB listeners and removes them, with `-LoadBalancerName` wildcard and `-DaysExpired` filters; `-ReplaceDefaultCertificate` swaps an expired default certificate for the unexpired ACM certificate that covers all of its names and expires last; without the switch, expired default certificates are reported and left unchanged
-### Changed
 - Module manifest version bumped to `1.1.0`; `NestedModules` now includes `Public/AWS/ELB/ELB-Customizations.psm1`, `Public/AWS/KMS/KMS-Customizations.psm1` and `Public/AWS/SSM/SSM-Customizations.psm1`; `FunctionsToExport` expanded with 4 new functions (64 total exported functions)
+### Changed
+- Account Guard review fixes: a block now uses a script-terminating `throw`, so it stops the calling script even under `$ErrorActionPreference = 'Continue'`; the interactive check rejects redirected input and hosts without a UI; the registry file must contain an `Entries` array; registry files are restricted with `chmod 600` instead of .NET 7 APIs (PowerShell 7.2 on .NET 6); a failed `-Reload` leaves the guard blocking; `Get-CHARAccountGuardEntry`, `Set-CHARAccountGuardEntry -PassThru` and the `Matched` field of `Assert-CHARDestructiveOperationAllowed -PassThru` return copies; `Set` and `Remove` read the current file before writing and change the in-memory copy only after an approved, successful write; the guard resolves the region in AWS Tools order (`-Region`, session default, named profile, `[default]` profile, `AWS_REGION`/`AWS_DEFAULT_REGION`); a relative `CHAR_ACCOUNTGUARD_PATH` is made absolute; the `eusc-de-east-1` region is accepted; an Override's expiry starts after confirmation.
+- Module manifest version bumped to `1.1.0`; `NestedModules` now includes `Public/AWS/ELB/ELB-Customizations.psm1`, `Public/AWS/KMS/KMS-Customizations.psm1`, `Public/AWS/SSM/SSM-Customizations.psm1` and `Public/AWS/AccountGuard/AccountGuard-Operations.psm1`; `FunctionsToExport` expanded with 12 new functions (72 total exported functions)
 ### Fixed
 - `Find-CHARKMSKeyResource` — the SQS scanner reads `KmsMasterKeyId` from the response's `Attributes` dictionary, so encrypted queues are found (#170)
 - `Find-CHARKMSKeyResource` — one unreadable S3 bucket now warns and the other buckets are still scanned (#170)
@@ -35,7 +42,6 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - `Test-CHARConfigRecordedPrincipal` — honors `RecordingStrategy` (exclusions override the AllSupported flags), warns about an unusable recorder once per invocation, and returns `NotRecorded` with a warning when the Config lookup fails (#170)
 ### Deferred
 - A "key last used" report. Its data source is undecided, so v1 ships without it.
-
 
 ## [0.9.0] - 2026-11-22
 ### Added

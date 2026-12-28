@@ -142,6 +142,8 @@ These commands can delete resources, modify credentials, publish artifacts, writ
 
 Examples:
 
+- Assert-CHARDestructiveOperationAllowed (the guard that protects production accounts; test every block and override path)
+- Grant-CHARAccountGuardOverride
 - Clear-CHARS3Bucket
 - Copy-CHARSSMDocument (writes SSM documents, tags and sharing in another account; tested for `-WhatIf`, `-Force` conflicts, wildcard selection and version selection)
 - Invoke-CHARScriptMultiRegionProfile
@@ -203,6 +205,7 @@ Structure:
 Modern test organization (all under `tests/src/`):
 
 - `tests/src/Private/*.Tests.ps1`
+- `tests/src/Public/AWS/AccountGuard/AccountGuard-Operations/*.Tests.ps1`
 - `tests/src/Public/AWS/AWSCustomizations/*.Tests.ps1`
 - `tests/src/Public/AWS/Audit/Audit-AWSAccount/*.Tests.ps1`
 - `tests/src/Public/AWS/CloudFormation/CloudFormation-TemplateProcessing/*.Tests.ps1`

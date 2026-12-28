@@ -21,6 +21,7 @@ Install-Module CharlandCustomizations -Scope CurrentUser
 - **ACM certificate management** — inventory, test, import, and safely replace certificates
 - **AWS Config compliance** — query non-compliant resources and detect drift across stacks
 - **EC2 operations** — security group auditing, snapshot/volume reports, process discovery via SSM
+- **Account Guard** — a registry of production, development, and sandbox accounts, and a guard that stops scripts from running destructive operations outside development
 - **Multi-account automation** — SSO credential helpers, profile management, cross-account workflows
 - **S3 utilities** — bucket clearing, object counts, and inventory
 - **Lambda auditing** — find deprecated runtimes across your accounts
@@ -92,6 +93,7 @@ CharlandCustomizations/
     │       ├── CharlandCustomizations.psm1
     │       ├── Public/          # Exported functions
     │       │   ├── AWS/
+    │       │   │   ├── AccountGuard/  # Block destructive operations outside development
     │       │   │   ├── ACM/     # Certificate Manager tools
     │       │   │   ├── Audit/   # Account audit functions
     │       │   │   ├── CloudFormation/
