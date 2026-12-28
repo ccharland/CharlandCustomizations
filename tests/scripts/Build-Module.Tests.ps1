@@ -522,15 +522,155 @@ Describe 'Build-Module' -Tag 'Unit' {
         }
 
         It 'Does not match a prerelease tag against a bare version tag (0.3.0-beta1 vs 0.3.0)' {
-            # Manifest has prerelease=beta1, so releaseTag is "0.3.0-beta1"
+            # Manifest has prerelease=beta1, so the checked tags are "v0.3.0-beta1" and "0.3.0-beta1"
             # Existing tag "0.3.0" should NOT cause a collision
-            Mock git { $null } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq '0.3.0-beta1' }
+            Mock git { $null } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -in @('v0.3.0-beta1', '0.3.0-beta1') }
+            Mock git { '0.3.0' } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq '0.3.0' }
 
             & $script:BuildModulePath -SkipSigning -SkipAnalysis
 
             Should -Not -Invoke Write-Error -ParameterFilter {
                 $Message -like '*tag*already exists*'
             }
+        }
+    }
+
+    Context 'PrepareRelease uses the full prerelease version' {
+
+        BeforeAll {
+            # Fixture repository layout in a temp directory; the script resolves docs/CHANGELOG.md from its own location
+            $script:FixtureRoot = Join-Path $env:KIROCREW_SCRATCH "prepare-release-$([guid]::NewGuid().ToString('N'))"
+            $null = New-Item -Path (Join-Path $script:FixtureRoot 'Scripts') -ItemType Directory -Force
+            $null = New-Item -Path (Join-Path $script:FixtureRoot 'docs') -ItemType Directory -Force
+            $null = New-Item -Path (Join-Path $script:FixtureRoot 'src/CharlandCustomizations') -ItemType Directory -Force
+            $script:FixtureScript = Join-Path $script:FixtureRoot 'Scripts/Build-Module.ps1'
+            $script:FixtureChangelog = Join-Path $script:FixtureRoot 'docs/CHANGELOG.md'
+            Copy-Item -Path $script:BuildModulePath -Destination $script:FixtureScript
+            Set-Content -Path (Join-Path $script:FixtureRoot 'src/CharlandCustomizations/CharlandCustomizations.psd1') -Value '@{}'
+            Set-Content -Path (Join-Path $script:FixtureRoot 'src/CharlandCustomizations/CharlandCustomizations.psm1') -Value '# fixture'
+
+            $script:BaseChangelog = @'
+# Changelog
+
+## [Unreleased]
+- Pending work
+
+## [0.9.0] - 2026-11-22
+- Previous release
+'@
+
+            # Mock bodies run in Pester's own scope, so share state through a hashtable captured by closure
+            $script:State = @{ Prerelease = $null }
+            $state = $script:State
+            Mock Test-ModuleManifest {
+                [PSCustomObject]@{
+                    Version = [version]'1.0.0'
+                    Guid    = [guid]::NewGuid()
+                }
+            }
+            Mock Import-PowerShellDataFile -MockWith ({
+                $psData = @{}
+                if ($state.Prerelease) { $psData.Prerelease = $state.Prerelease }
+                @{
+                    ModuleVersion = '1.0.0'
+                    PrivateData   = @{ PSData = $psData }
+                    RootModule    = 'CharlandCustomizations.psm1'
+                    NestedModules = @()
+                    FileList      = @()
+                }
+            }.GetNewClosure())
+            Mock Import-Module {}
+            Mock Remove-Module {}
+            Mock Get-Command { [PSCustomObject]@{ Name = 'git'; Source = 'git' } } -ParameterFilter { $Name -eq 'git' }
+            Mock Get-Command { @() } -ParameterFilter { $Name -ne 'git' }
+            Mock Get-Module { $null } -ParameterFilter { $ListAvailable -eq $true }
+            Mock Write-Host {}
+            Mock Write-Warning {}
+            Mock Write-Error {}
+            Mock git { $null }
+        }
+
+        BeforeEach {
+            Set-Content -Path $script:FixtureChangelog -Value $script:BaseChangelog -Encoding UTF8
+        }
+
+        AfterAll {
+            Remove-Item -Path $script:FixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
+        }
+
+        It 'Adds ## [1.0.0-preview1] for a prerelease manifest' {
+            $script:State.Prerelease = 'preview1'
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            $changelog = Get-Content -Path $script:FixtureChangelog -Raw
+            $changelog | Should -Match '(?m)^## \[1\.0\.0-preview1\] - \d{4}-\d{2}-\d{2}'
+            $changelog | Should -Not -Match '(?m)^## \[1\.0\.0\]'
+        }
+
+        It 'Adds ## [1.0.0] for a stable manifest' {
+            $script:State.Prerelease = $null
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            $changelog = Get-Content -Path $script:FixtureChangelog -Raw
+            $changelog | Should -Match '(?m)^## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}'
+            $changelog | Should -Not -Match 'preview1'
+        }
+
+        It 'Inserts the new heading above the previous release' {
+            $script:State.Prerelease = 'preview1'
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            $changelog = Get-Content -Path $script:FixtureChangelog -Raw
+            $changelog.IndexOf('## [1.0.0-preview1]') | Should -BeLessThan $changelog.IndexOf('## [0.9.0]')
+        }
+
+        It 'Does not duplicate an existing ## [1.0.0-preview1] heading' {
+            $script:State.Prerelease = 'preview1'
+            Add-Content -Path $script:FixtureChangelog -Value "`n## [1.0.0-preview1]`n- Existing"
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            $changelog = Get-Content -Path $script:FixtureChangelog -Raw
+            ([regex]::Matches($changelog, '(?m)^## \[1\.0\.0-preview1\]')).Count | Should -Be 1
+        }
+
+        It 'Does not treat a stable heading as the prerelease entry' {
+            $script:State.Prerelease = 'preview1'
+            Add-Content -Path $script:FixtureChangelog -Value "`n## [1.0.0] - 2026-12-01`n- Stable"
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            Get-Content -Path $script:FixtureChangelog -Raw | Should -Match '(?m)^## \[1\.0\.0-preview1\]'
+        }
+
+        It 'Does not treat a prerelease heading as the stable entry' {
+            $script:State.Prerelease = $null
+            Add-Content -Path $script:FixtureChangelog -Value "`n## [1.0.0-preview1] - 2026-12-01`n- Preview"
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            Get-Content -Path $script:FixtureChangelog -Raw | Should -Match '(?m)^## \[1\.0\.0\]'
+        }
+
+        It 'Prints the v-prefixed tag and publish branch for a prerelease' {
+            $script:State.Prerelease = 'preview1'
+
+            $output = & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            $output -join "`n" | Should -Match 'Release commands \(for v1\.0\.0-preview1\)'
+            $output -join "`n" | Should -Match 'publish/v1\.0\.0-preview1'
+        }
+
+        It 'Aborts when the v-prefixed prerelease tag already exists' {
+            $script:State.Prerelease = 'preview1'
+            Mock git { 'v1.0.0-preview1' } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq 'v1.0.0-preview1' }
+
+            & $script:FixtureScript -PrepareRelease -SkipSigning -SkipAnalysis
+
+            Should -Invoke Write-Error -ParameterFilter { $Message -like '*tag*v1.0.0-preview1*already exists*' }
         }
     }
 
