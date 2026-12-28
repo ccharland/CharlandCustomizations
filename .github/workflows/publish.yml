@@ -271,6 +271,37 @@ jobs:
           if ($dryRun) { $params['WhatIf'] = $true }
           ./Scripts/Publish-CharlandCustomizations.ps1 @params
 
+      # PowerShell Gallery has no API to edit a package description or README
+      # after publish, and the publish script only accepts .ps1/.psm1/.psd1 files.
+      # Surface the repo copy and the edit link so the manual step cannot be missed.
+      - name: Remind to sync PSGallery description
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ needs.resolve-tag.outputs.tag_name }}
+        run: |
+          $descPath = './assets/psgallery-description.md'
+          if (-not (Test-Path -LiteralPath $descPath)) {
+              throw "Missing $descPath. The PSGallery description source file must exist."
+          }
+          $version = $env:TAG_NAME -replace '^v', ''
+          $editUrl = "https://www.powershellgallery.com/packages/CharlandCustomizations/$version/Edit"
+          $summary = @(
+              '## Manual step: update PSGallery description',
+              '',
+              "1. Open $editUrl",
+              '2. Paste the content of `assets/psgallery-description.md` (shown below) into the description field.',
+              '',
+              '<details><summary>assets/psgallery-description.md</summary>',
+              '',
+              '```markdown',
+              (Get-Content -LiteralPath $descPath -Raw),
+              '```',
+              '',
+              '</details>'
+          ) -join "`n"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary
+          Write-Host "::notice::Update the PSGallery description for $version: $editUrl"
+
   protect-tag:
     name: Lock release tag
     needs: [publish, resolve-tag]
