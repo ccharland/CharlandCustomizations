@@ -30,10 +30,10 @@ CompanyName = ''
 Copyright = '(c) Christopher Charland. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'AWS operations toolkit for PowerShell 7 — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows. Includes SSO credential helpers and security group auditing.'
+Description = 'Troubleshoot AWS CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.'
 
 # Minimum version of the PowerShell engine required by this module
-PowerShellVersion = '7.2'
+PowerShellVersion = '7.6'
 
 # Name of the PowerShell host required by this module
 # PowerShellHostName = ''
@@ -201,7 +201,8 @@ PrivateData = @{
             'SSM',
             'SSOCredentials',
             'StackDeployment',
-            'StackErrors'
+            'StackErrors',
+            'Troubleshooting'
         )
 
         # A URL to the license for this module.
@@ -244,10 +245,10 @@ Full changelog: https://github.com/ccharland/CharlandCustomizations/blob/main/do
 }
 
 # SIG # Begin signature block
-# MIIgygYJKoZIhvcNAQcCoIIguzCCILcCAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# MIIgywYJKoZIhvcNAQcCoIIgvDCCILgCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCANN6n4Bbu6DMrv
-# Vm5WNFbHjKv0KAHvBhRIZjjnnscM0aCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCB4uuVrYE9BadXz
+# iuRKw5Qu/3d27biXZpXVOhoYqW6YlqCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
 # /xLZmv82guWnMAoGCCqGSM49BAMDMHwxCzAJBgNVBAYTAlVTMQ4wDAYDVQQIDAVU
 # ZXhhczEQMA4GA1UEBwwHSG91c3RvbjEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9u
 # MTEwLwYDVQQDDChTU0wuY29tIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkg
@@ -393,30 +394,30 @@ Full changelog: https://github.com/ccharland/CharlandCustomizations/blob/main/do
 # BEvgsbxe25yEhJ0IdGa1pwCYsarldJhJVMdNcAOU7jyIMqHcczav3wtIXp/SwbXZ
 # 3xX0mfsLfANSJ47G4qPgx1atb6GIlTaQXzu/p4fTQeAIUVzZXT4K984IyfuO7NLj
 # WMtog1wGUpZD98pv+4Mt9Y5bvfPUjaUVjtePy1DVdi0rl5ESNYi0zyOmXVxtA5zz
-# xu1H7RdLZOZugT/XjX69rY9bMYIEyDCCBMQCAQEwgYwweDELMAkGA1UEBhMCVVMx
+# xu1H7RdLZOZugT/XjX69rY9bMYIEyTCCBMUCAQEwgYwweDELMAkGA1UEBhMCVVMx
 # DjAMBgNVBAgMBVRleGFzMRAwDgYDVQQHDAdIb3VzdG9uMREwDwYDVQQKDAhTU0wg
 # Q29ycDE0MDIGA1UEAwwrU1NMLmNvbSBDb2RlIFNpZ25pbmcgSW50ZXJtZWRpYXRl
 # IENBIEVDQyBSMgIQUR3u8+0Mq1hXs5hyxM0vzzANBglghkgBZQMEAgEFAKCBhDAY
 # BgorBgEEAYI3AgEMMQowCKACgAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3
 # AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEi
-# BCCwR4vKUzI6zUtENgrORYEVp9kQTe977/L6uqTm6hO33jALBgcqhkjOPQIBBQAE
-# ZjBkAjA7qHa3wVcE3slvx0bfCkjSlgoWF2x07S3mvaNAhGu5zkbCSKOZscX0Pwr2
-# REHj/IMCMGg8X3bQ8O7Ti/Ljda3KBk7I6zqEn+pN854ccXGyMeLGbj4BJZxWzhkq
-# WfAIEi3DqKGCAyMwggMfBgkqhkiG9w0BCQYxggMQMIIDDAIBATBqMFUxCzAJBgNV
-# BAYTAkdCMRgwFgYDVQQKEw9TZWN0aWdvIExpbWl0ZWQxLDAqBgNVBAMTI1NlY3Rp
-# Z28gUHVibGljIFRpbWUgU3RhbXBpbmcgQ0EgUjQxAhEA507yVbBQT/rbpt/3/Iuj
-# FTANBglghkgBZQMEAgIFAKB5MBgGCSqGSIb3DQEJAzELBgkqhkiG9w0BBwEwHAYJ
-# KoZIhvcNAQkFMQ8XDTI2MTIyODIzMzEzNVowPwYJKoZIhvcNAQkEMTIEMAf/5gm5
-# JE/hlPZ6dEXqs3wMFzauzhXyFPEUqFM1BgYSNajd/Tb+yMmmaxfhXc3UtTANBgkq
-# hkiG9w0BAQEFAASCAgCqKbjhN9D00j2N/bv48slUyNSH/0KmTkB+7gUP+7sF1lJ0
-# ChP/hhoSNXwd09BH3RnnAiAec2g1q2G0H6j7/azI7YA7oU0idzd7pg0uTuGbHupH
-# 0oSMoJjVVS07fKQAZ7VRXVJJYl+mcxkcfcvpaymRnhzTBMxQ/PEpjUmFlHUFhB5A
-# 6pvHj1z3wAEPkXxsCPQ3vbPZHNkvNwdLPt7dSoCFm7IkuCNCOia5osXOppZgL4a9
-# 3KzTuMnZ/mFBBpfEvU2bMXCYDK9yfdDTkVqoCyHYvQ64Na6VQH9eRhVVCbkQyt5T
-# 7OYpTFbTniT2sJ3zDr2A4J3N6/mMxPS4EiZP/L54XLpyMg8vtnQ4t3Zb0CZTPvG0
-# cYQl9F/w4B58qy+faUWZKLYpS061XFTruihom4NQWw10R537Y41D2bCXWWwTdm5P
-# fHGYMPxEwUTtL+EzQOQh53Fh3+EB6Pf/oC6isfJEMvOSxNYWbHlq6JzQTqnvViaM
-# rLTzCYw/SzFomc8iG/2wneJAmxGfIdTegg1C7r169ds8AnOuetiVTmQfDg5e41av
-# Z3seAE4pgyZrIViVWrAyDtQKMWvIMCVR06iWNer9qgqxBBbwd/fB+dm5gg+qoLmE
-# zwdi2pe9dSyToPEp0IrSq9rykuAuII0qW3X41Rbh/sUamfHcHxXeYWCqHT9gpw==
+# BCDAkCE4PhflRYykUgodfSHrqCcPZ6LVVjlfZsv4HJtRnTALBgcqhkjOPQIBBQAE
+# ZzBlAjEAyeZRU7+YbOCCthgSeMVG41j/wC2gXS8IiYlXjkPBmai2UNccNYNSjmxY
+# 2vXZGkedAjBfE6t/T3hpByH8fZXZbeJAWr9Msur6Lzq5EDxiQTU15QalO+s4ldJz
+# P6MfY1exwXmhggMjMIIDHwYJKoZIhvcNAQkGMYIDEDCCAwwCAQEwajBVMQswCQYD
+# VQQGEwJHQjEYMBYGA1UEChMPU2VjdGlnbyBMaW1pdGVkMSwwKgYDVQQDEyNTZWN0
+# aWdvIFB1YmxpYyBUaW1lIFN0YW1waW5nIENBIFI0MQIRAOdO8lWwUE/626bf9/yL
+# oxUwDQYJYIZIAWUDBAICBQCgeTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwG
+# CSqGSIb3DQEJBTEPFw0yNjEyMjgyMjU3MzhaMD8GCSqGSIb3DQEJBDEyBDCkeKkA
+# jBJ8z0z5s1hm2uuAW4PGF+/XxKDMhzKfAmk3m6WLR96LkEfn0IbOmx+1cxowDQYJ
+# KoZIhvcNAQEBBQAEggIANIOVdgUA7h127KNsoRltFTiotlQI/rYp5PrDZDE6y4KM
+# sAHT+LluvHCOOf3GifWmFX91CxDL+TqJhh5rAOJiRi05scW2Crt+uAEyHqw0C4EU
+# o1rIVR54pHM9xdCE1Y/mLkhm/sbovgF5+hn7Mz0WhEpp7XhUl7968V2N9YK9ffF/
+# ATDQo/IYfw95UNxJbENreOtekcfdKT3ta4U0vZrdLYmo0Of36PUD3FQwtfXANaVw
+# GqbGJ+nwnQ2h5wnsSv0C5PcXsrtCU0H547wYLr96fA/CDVxLpourkKDviLr/Bbqs
+# zaeDtRRH1x69IY+xDYM66PnMz0IWuolZmAg9Ef7ZYDTi6TJSx42EJNirnn+Rw+R/
+# dcr+8uzLpZTfzwLaJMxNtDXebunejzsVxbAoVmqPU5gE82/6qYG8vvqTv1qTnJH2
+# 7m5eYYCAQvkKM7Ubg42kVvGzZBjfzZdaMyySmKX9DP3JSaRgm5OVjIcEqnIEvZWo
+# kFYqeUnmAub15hADCQDJ1SnzuT+VpeG1AqtpGh18IvVk0yftO4WTutyjdD8Tgtcb
+# 6/cmtpiKjuDDTuL+V18u7/M6UsLHm4q3xIQlL2dB/Z4kTmwvcc7xzMm5CR8tqnNf
+# x7CYKerhRryfE87PuF7poNXj1C59Qtvzjg3JP9YauiqQqABY431wcT3zFLs4yyU=
 # SIG # End signature block

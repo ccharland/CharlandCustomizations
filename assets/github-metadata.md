@@ -5,7 +5,7 @@ Use this file to update GitHub repository settings.
 ## Repository Description (About section)
 
 ```
-AWS operations toolkit for PowerShell 7: CloudFormation troubleshooting, IAM policy auditing, ACM certificate management, Config drift detection, and multi-account/multi-region automation. Installs its own AWS.Tools dependencies.
+Troubleshoot CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.
 ```
 
 ## Topics (comma-separated for easy copy)

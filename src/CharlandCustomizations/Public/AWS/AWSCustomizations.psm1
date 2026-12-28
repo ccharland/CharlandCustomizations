@@ -42,6 +42,11 @@ function Find-CHARCFNStackError {
 .DESCRIPTION
     Script reports any stack or resource where "StatusReason" has a non-null value
 .EXAMPLE
+    PS C:\> Find-CHARCFNStackError -RootStackName my-failed-stack -ProfileName my-sso-profile -Region us-east-1
+
+    Read-only. Only describes stacks and stack resources; nothing is created, updated or deleted.
+    Limits the search to the named root stack and its nested stacks.
+.EXAMPLE
     PS C:\> Find-CHARCFNStackError
 
 StackName  StackStatus              StackStatusReason
@@ -1380,12 +1385,11 @@ catch {
 finally {
   Write-Verbose "Finished Loading AWSCustomizations.psm1"
 }
-
 # SIG # Begin signature block
 # MIIgygYJKoZIhvcNAQcCoIIguzCCILcCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCC+9/KbQ5rhG7np
-# HtuAud9BVDiPcmSI3lJVx4NbjLBGUqCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBj18HSppmpvQV1
+# HBOgpKMiBUY2sxvUMW7/4MluGoobv6CCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
 # /xLZmv82guWnMAoGCCqGSM49BAMDMHwxCzAJBgNVBAYTAlVTMQ4wDAYDVQQIDAVU
 # ZXhhczEQMA4GA1UEBwwHSG91c3RvbjEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9u
 # MTEwLwYDVQQDDChTU0wuY29tIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkg
@@ -1537,24 +1541,24 @@ finally {
 # IENBIEVDQyBSMgIQUR3u8+0Mq1hXs5hyxM0vzzANBglghkgBZQMEAgEFAKCBhDAY
 # BgorBgEEAYI3AgEMMQowCKACgAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3
 # AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEi
-# BCAJ6bCYrLi/MAp7iJER/sMTFEhjgyynstS2jVhnB8rgVjALBgcqhkjOPQIBBQAE
-# ZjBkAjAvDKhKeUmD3IyVF9N+h0iAFB3EpaxP1La3SOQ65hVuY7THSOEgKAWy6pJ7
-# SJwZx0QCMC6SBSMPjo0HQy2Esm2IL+KRo3SnGRvGWj+8y1IBQEKZaGmC3G/AYt6A
-# 5Ca7qQChwKGCAyMwggMfBgkqhkiG9w0BCQYxggMQMIIDDAIBATBqMFUxCzAJBgNV
+# BCD+7BL2S1HYm+KklHd/6GsigWMMVAMGhlBd6nB1LyM/ojALBgcqhkjOPQIBBQAE
+# ZjBkAjAujznFP690P5mIPyESiPjdkV8d0vfEs+OC02M8SA+JZnba5qp9T6hRKbs6
+# p2KUlpMCMGJlXotYQj9EL6tG1v+Rydq/BUIkLvfDuoU2IGV3Xi9gIPKrpvq9aOlL
+# jLown72RqqGCAyMwggMfBgkqhkiG9w0BCQYxggMQMIIDDAIBATBqMFUxCzAJBgNV
 # BAYTAkdCMRgwFgYDVQQKEw9TZWN0aWdvIExpbWl0ZWQxLDAqBgNVBAMTI1NlY3Rp
 # Z28gUHVibGljIFRpbWUgU3RhbXBpbmcgQ0EgUjQxAhEA507yVbBQT/rbpt/3/Iuj
 # FTANBglghkgBZQMEAgIFAKB5MBgGCSqGSIb3DQEJAzELBgkqhkiG9w0BBwEwHAYJ
-# KoZIhvcNAQkFMQ8XDTI2MDgyMzIxMTMyNlowPwYJKoZIhvcNAQkEMTIEMHQ6Wpq5
-# APhaJ42jJWRo/rgsloc4+VXqv8yhC0fEKToQrC1ovnrrV3A1u3PDC0XHhjANBgkq
-# hkiG9w0BAQEFAASCAgBkhBmhfHWBkGl4BpY8UNYQU3HY2kb6wROgTk2ZblrTEpJ0
-# W20nX4ObFSqdUe86MxR6w5kATwWx6hSwxbnu7hB9cwdakWrpUbMuGZJTN7/lQ8Ja
-# PpJrZtYPn/oEDY+ZvkqWEDKL1NNFM5Je5Hk70FmKmAKUSyrbhmO9MdmrdcwEscD5
-# Qg3wjtd3zkMM+9hCALQnXwobbCnZ30X62b76+sm1qVIWwQFP1ys4rdd1UQK0WZwX
-# 1btwDd97Y+8/hPiIFkWGHxlgHDsXtus9pBVzOLzhY7l7juWxe/xsTXInDqtnUGsm
-# oAKficQG+lsDKIgUFWS2WbhyRx1iypwwvDZIyC8D+drcTE+yuy9Kms55GGIxGguV
-# 90FFs4vEsKzzRcpkjcAISAG6k631NNZlkHlGT6U03sUZe3YhVmR3eJlp5yCGZNb4
-# 48JlVJHMkAFDj98mgRZQKtlF61r0g08lc99aqaxHko0yR3LxZwfcOywrwdrRjvnh
-# qOtaz6LBIWAxG4Zs8HCZ+LnvUfqMLqhPBYcSlgbKF4tUzUWWshoUpdcy0ixjWPQo
-# popehPIEDk+43D3F+O2CpFBePzTo4SLoUZPqPDx2z06EmpI36+D4AA6YAwfK2r54
-# kzUlgwUPdaG3SGhS9XuG2RWVr2QNNedAYzTNnySP+7V2ebaFtv+YkbtKso4kBw==
+# KoZIhvcNAQkFMQ8XDTI2MTIyODIyNTc1MFowPwYJKoZIhvcNAQkEMTIEMBoSLc70
+# 7eGiEUlnHrvoldtSdgzt/ExDc8vBuw0eI2wZtmLwL+v2AvV+oRe3K7uHhDANBgkq
+# hkiG9w0BAQEFAASCAgCd7eAEWCSNnfPX/Y8D/qLh5FYnaz7Zthf6rfuat4KDmNDp
+# tklf4d37OBRr/3eJM7ufiyjAqBkMFqrnUBSAAhz02TSFNxASXnGKcS6i2q+pEAh9
+# f/GhtTGh4EG/+ZUJc+s6rkLzP/Mhq8jzknYQGGnMwyq7XwwHNSJqas6GcuYgJEif
+# XEkHkZvPzw83K8LBDQca/JVh5NCvRU7P2x6z9J5Sem+SbuJCub1qz/vZhCNdNFym
+# nxipyJP8+0PtaqxsIvcPcdzMoJOTLZXehxjFy5eqQE/xWFMFJzr6YkgutavR/Is9
+# Zc9vy5gI52J7TsIkwqyjHbcF9QR8hkmkjQ04HAa5nL0JCNklWRpGRfHJzi49/hEN
+# AcmDJyNYAu7RYGfXedaqdhKP9yzw6K46UMWWr26ZzsXDyb8wfpMocjrHVznJbcyB
+# ItRl0nViR72dSp64eoIlhwknPmd3YWgLd0BLyz1h+qEno7oy1h1xQ6uNT7TYZ2Nv
+# MCp7usud0Whrzl3aFiTAE1yMhRlwaZL1OUz+8HGFXQWcQr+siFRYnfxFSMThJjlX
+# MTW3rH6DcoUS1Tn127tTgn+rd85viyi69G5Ihmo9jCzbPvf/BfW7ZrtauzzEeKmG
+# WN3Qud+OShX+H4eAIFmvDzCWfNIbjN8s1zCQdbraN/6TOtjmQCtetoNijhKi6w==
 # SIG # End signature block

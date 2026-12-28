@@ -1,6 +1,6 @@
 # CharlandCustomizations
 
-**AWS operations toolkit for PowerShell 7** — troubleshoot CloudFormation stack failures, audit IAM policies for deleted principals, manage ACM certificates, detect Config drift, inventory EC2/S3/Lambda resources, and automate multi-account/multi-region workflows. Missing AWS.Tools modules are installed on demand, and commands accept near-miss input and sensible defaults, so you can run useful commands on your first try.
+**Troubleshoot AWS CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.** Missing AWS.Tools modules are installed on demand, and commands accept near-miss input and sensible defaults, so you can run useful commands on your first try.
 
 ## Features
 
@@ -59,12 +59,14 @@ Install-Module CharlandCustomizations -Scope CurrentUser
 Import-Module CharlandCustomizations
 Set-AWSCredential -ProfileName my-sso-profile
 Set-CHARAWSEnv
-Find-CHARCFNStackError -RootStackName my-failed-stack -ProfileName my-sso-profile
+
+# Read-only: describes stacks and resources, changes nothing
+Find-CHARCFNStackError -RootStackName my-failed-stack -ProfileName my-sso-profile -Region us-east-1
 ```
 
 ## Requirements
 
-- PowerShell 7.2 or later (PSCore)
+- PowerShell 7.6 or later (PowerShell Core). Windows PowerShell 5.1 and Windows 7 and earlier are not supported.
 - AWS credentials configured (SSO, profiles, or environment variables)
 - `AWS.Tools.Common`, which the module offers to install on import. Set `CHAR_AUTO_INSTALL_AWS_TOOLS=true` to skip the prompt.
 

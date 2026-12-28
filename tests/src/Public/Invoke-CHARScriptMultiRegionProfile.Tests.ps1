@@ -998,4 +998,49 @@ Describe 'Invoke-CHARScriptMultiRegionProfile' -Tag 'Unit' {
             $cmd.DefaultParameterSet | Should -Be 'Execute'
         }
     }
+
+    Context 'Empty-result default with mixed results (1.0.0 breaking change)' {
+
+        BeforeEach {
+            # Region 'us-west-2' fails, 'eu-west-1' returns nothing, 'us-east-1' returns data.
+            $script:mixedBlock = {
+                switch ($Region) {
+                    'us-east-1' { [PSCustomObject]@{ Name = 'Data' } }
+                    'us-west-2' { throw 'SCP denied access' }
+                    default { }
+                }
+            }
+        }
+
+        It 'Emits data and error rows but no empty row by default' {
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'p1' `
+                -Region 'us-east-1', 'us-west-2', 'eu-west-1' `
+                -ScriptBlock $script:mixedBlock -IncludeRegion -WarningAction SilentlyContinue)
+
+            $results.Count | Should -Be 2
+            $results.Region | Should -Not -Contain 'eu-west-1'
+            @($results | Where-Object { $_.Error }).Count | Should -Be 1
+            ($results | Where-Object { $_.Error }).Region | Should -Be 'us-west-2'
+        }
+
+        It 'Keeps error rows visible with an explicit -SuppressEmptyResult' {
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'p1' `
+                -Region 'us-west-2' -ScriptBlock $script:mixedBlock -SuppressEmptyResult `
+                -WarningAction SilentlyContinue)
+
+            $results.Count | Should -Be 1
+            $results[0].Error | Should -BeLike '*SCP denied access*'
+        }
+
+        It 'Restores the empty tracking row with -SuppressEmptyResult:$false' {
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'p1' `
+                -Region 'us-east-1', 'us-west-2', 'eu-west-1' `
+                -ScriptBlock $script:mixedBlock -IncludeRegion -SuppressEmptyResult:$false `
+                -WarningAction SilentlyContinue)
+
+            $results.Count | Should -Be 3
+            $results.Region | Should -Contain 'eu-west-1'
+            @($results | Where-Object { $_.Error }).Count | Should -Be 1
+        }
+    }
 }
