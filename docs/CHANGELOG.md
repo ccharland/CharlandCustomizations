@@ -10,6 +10,7 @@ All notable changes to the CharlandCustomizations module will be documented in t
 - Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
 - `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
 - `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied
+- `Scripts/Build-Module.ps1 -PrepareRelease` now uses the full prerelease version (`ModuleVersion` plus `PSData.Prerelease`, for example `1.0.0-preview1`), matching `auto-tag-publish.yml` and `publish.yml`. It writes the changelog heading `## [1.0.0-preview1]` for a preview and `## [1.0.0]` for stable, prints `v`-prefixed tag and `publish/v<version>` branch names, and its tag-collision check covers both `v<version>` and the bare version. Fixed the `v${$version}` text in its changelog messages (#172). The signature block was removed and must be re-applied
 - Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
 
 ## [0.9.0] - 2026-11-22
