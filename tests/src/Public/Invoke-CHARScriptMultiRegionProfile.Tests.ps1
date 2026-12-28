@@ -690,14 +690,72 @@ Describe 'Invoke-CHARScriptMultiRegionProfile' -Tag 'Unit' {
 
     Context 'Empty ScriptBlock results produce tracking object' {
 
-        It 'Produces output even when ScriptBlock returns nothing' {
+        It 'Produces output when ScriptBlock returns nothing and -SuppressEmptyResult:$false is specified' {
             $sb = { }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                -Region 'us-east-1' `
+                -ScriptBlock $sb `
+                -SuppressEmptyResult:$false)
+
+            $results.Count | Should -BeGreaterOrEqual 1
+        }
+
+        It 'Produces one tracking object per profile/region with -SuppressEmptyResult:$false' {
+            $sb = { }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'dev', 'prod' `
+                -Region 'us-east-1', 'eu-west-1' `
+                -ScriptBlock $sb `
+                -SuppressEmptyResult:$false)
+
+            $results.Count | Should -Be 4
+        }
+    }
+
+    Context 'SuppressEmptyResult default' {
+
+        It 'Does not emit output by default when ScriptBlock returns nothing' {
+            $sb = { }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                -Region 'us-east-1', 'us-west-2' `
+                -ScriptBlock $sb)
+
+            $results.Count | Should -Be 0
+        }
+
+        It 'Does not throw by default when all results are empty' {
+            $sb = { }
+
+            {
+                Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                    -Region 'us-east-1' `
+                    -ScriptBlock $sb
+            } | Should -Not -Throw
+        }
+
+        It 'Still emits real results by default' {
+            $sb = { [PSCustomObject]@{ Name = 'TestResource' } }
 
             $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
                 -Region 'us-east-1' `
                 -ScriptBlock $sb)
 
-            $results.Count | Should -BeGreaterOrEqual 1
+            $results.Count | Should -Be 1
+            $results[0].Name | Should -Be 'TestResource'
+        }
+
+        It 'Still emits error results by default when ScriptBlock throws' {
+            $sb = { throw 'SCP denied access' }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                -Region 'us-east-1' `
+                -ScriptBlock $sb `
+                -WarningVariable w 3>$null)
+
+            $results.Count | Should -Be 1
+            $results[0].Error | Should -BeLike '*SCP denied access*'
         }
     }
 
