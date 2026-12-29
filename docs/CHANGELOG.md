@@ -2,6 +2,10 @@
 
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
+## [Unreleased]
+### Fixed
+- `Scripts/Build-Module.ps1` — the tag collision check no longer aborts when the existing release tag points at `HEAD`. `publish.yml` builds the tagged commit, so since the check began matching `v`-prefixed tags (#172) every publish failed with "tag 'v1.0.0-prerelease1' already exists". A tag on any other commit still aborts the build. The signature block was removed and must be re-applied
+
 ## [1.0.0-prerelease1]
 ### Breaking Changes
 - `Invoke-CHARScriptMultiRegionProfile` — `-SuppressEmptyResult` is now on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass `-SuppressEmptyResult:$false` to restore the old behavior. Error results are still emitted.
