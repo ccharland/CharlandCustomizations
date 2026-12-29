@@ -684,8 +684,9 @@ function Get-CHAREC2SGInUse {
             }
             $UsedByCount += $NeptuneClusters.Count
             # Get associated Amazon MQ brokers
-            $MQBrokers = $MQBrokersMaster | ForEach-Object { Get-MQBroker @awsParams | Where-Object {
-                    $_.SecurityGroups -contains $SG }
+            # Get-MQBrokerList returns summaries without SecurityGroups; describe each broker by BrokerId
+            $MQBrokers = $MQBrokersMaster | Where-Object {
+                (Get-MQBroker -BrokerId $_.BrokerId @awsParams).SecurityGroups -contains $SG
             }
             $UsedByCount += $MQBrokers.Count
 
@@ -2468,8 +2469,8 @@ function Find-CHAREC2MissingProcess {
         result always means the process was confirmed absent. Instances whose platform has
         no process list supplied are not checked.
         Matching rules and platform handling are identical to Find-CHAREC2Process.
-        Works inside Invoke-CHARScriptMultiRegionProfile; use -SuppressEmptyResult to avoid
-        placeholder rows for regions with no findings.
+        Works inside Invoke-CHARScriptMultiRegionProfile, which skips placeholder rows for
+        regions with no findings by default (-SuppressEmptyResult).
     .PARAMETER InstanceId
         One or more EC2 instance IDs to check. Accepts pipeline input.
     .PARAMETER WindowsProcess
@@ -2609,11 +2610,12 @@ Export-ModuleMember -Function @(
     'Out-CHARAWSSupportingInfo',
     'Start-CHAREC2RetryLoop'
 )
+
 # SIG # Begin signature block
-# MIIgygYJKoZIhvcNAQcCoIIguzCCILcCAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# MIIgywYJKoZIhvcNAQcCoIIgvDCCILgCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCCmbx+3cHb8MKEb
-# 3XjlT3d7JGAOcKTmNMOXYsb1Wnk/P6CCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBOAWaiGYmn6Myi
+# vlqlZyHmIW6DV3EPyTLNea79Dsz8nqCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
 # /xLZmv82guWnMAoGCCqGSM49BAMDMHwxCzAJBgNVBAYTAlVTMQ4wDAYDVQQIDAVU
 # ZXhhczEQMA4GA1UEBwwHSG91c3RvbjEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9u
 # MTEwLwYDVQQDDChTU0wuY29tIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkg
@@ -2759,30 +2761,30 @@ Export-ModuleMember -Function @(
 # BEvgsbxe25yEhJ0IdGa1pwCYsarldJhJVMdNcAOU7jyIMqHcczav3wtIXp/SwbXZ
 # 3xX0mfsLfANSJ47G4qPgx1atb6GIlTaQXzu/p4fTQeAIUVzZXT4K984IyfuO7NLj
 # WMtog1wGUpZD98pv+4Mt9Y5bvfPUjaUVjtePy1DVdi0rl5ESNYi0zyOmXVxtA5zz
-# xu1H7RdLZOZugT/XjX69rY9bMYIEyDCCBMQCAQEwgYwweDELMAkGA1UEBhMCVVMx
+# xu1H7RdLZOZugT/XjX69rY9bMYIEyTCCBMUCAQEwgYwweDELMAkGA1UEBhMCVVMx
 # DjAMBgNVBAgMBVRleGFzMRAwDgYDVQQHDAdIb3VzdG9uMREwDwYDVQQKDAhTU0wg
 # Q29ycDE0MDIGA1UEAwwrU1NMLmNvbSBDb2RlIFNpZ25pbmcgSW50ZXJtZWRpYXRl
 # IENBIEVDQyBSMgIQUR3u8+0Mq1hXs5hyxM0vzzANBglghkgBZQMEAgEFAKCBhDAY
 # BgorBgEEAYI3AgEMMQowCKACgAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3
 # AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEi
-# BCDO/cL9d/SEZERhOWzrtrGjOnzdV9kk2AlD2eBslSrFvzALBgcqhkjOPQIBBQAE
-# ZjBkAjAxH+6IpaZnIcF81QT7uRuMb0EAgrA5zpIEP/n33+kgtMVn2JHNVinmu7GT
-# 5aX1f/kCMG+0sIFpJLj1j/6SIHv8z9pK02iFhGbVN3hEkn6Rqs3i3solk9R/Auuc
-# vemb4kj3dqGCAyMwggMfBgkqhkiG9w0BCQYxggMQMIIDDAIBATBqMFUxCzAJBgNV
-# BAYTAkdCMRgwFgYDVQQKEw9TZWN0aWdvIExpbWl0ZWQxLDAqBgNVBAMTI1NlY3Rp
-# Z28gUHVibGljIFRpbWUgU3RhbXBpbmcgQ0EgUjQxAhEA507yVbBQT/rbpt/3/Iuj
-# FTANBglghkgBZQMEAgIFAKB5MBgGCSqGSIb3DQEJAzELBgkqhkiG9w0BBwEwHAYJ
-# KoZIhvcNAQkFMQ8XDTI2MTEyMzAwNDMzMFowPwYJKoZIhvcNAQkEMTIEMOKnoj+K
-# diVSPn4xRFdU2uYSSDzNIonHx3bYVNHPaNwOWDavhqTKeFSAMjoT/KF1GDANBgkq
-# hkiG9w0BAQEFAASCAgCU5hhRKA0mOny+KHhrTum87MdwUzTS/gzFFV54u0WinNz4
-# sEpxxfJWg+noPj/5X9V+DOD8TFGLAYobSEOkJ07e3l0lzp06bBdI929z+z31a9nn
-# AcY3HJXfRwafucwZVzsBnJq+eRpUvlTonAtMvrYeMtuA4ryItzmTBGKCUUsishsa
-# 39Zkl2U+3xumz7k1yDPB90wrgj1L/4MmSPITqMwBiGSnz7tBA0azV0V2io63Mlh/
-# lYwVyesJmCpeZyPobUsBmtotZBWjnwCcOb/5KgJnqwtU3yy+NUxOfBuReigWDTly
-# iyLhpqMQ3OadH0MvCrdikIhMjV9K1FTRi0I4VVwbF3WfMv7pA+jf/lr5+Je/9edW
-# gMbKrvmahCU/hV4eOyosCh3pwx7iTwZJn/rf4bbgGJ3iz8Z0bUtsWIUpSsCP1IBN
-# bwuvTs8tVNa8iUlIDmdZbZIdx6Xitn0DtZb38XvkU5ZmCoiqllv78kK21eWZTG9Q
-# I5U3zJvjSzjmrgC37YnEluXmWYAyprW3tWEa69s/Dt1pogB+idUzWg+1xA4s185B
-# 8Ra0NwLlFMUkmiQTvhOVuWfKpiBTJNnDNp7eGbDGmNgMwyjGRG5W3prXWl5bl7E5
-# 1+QK5VgNpaCvDcvU0Kz2SRcxITzA7XapiEvOqQM1C1uMX4b1BnSHx4mR3mFvqw==
+# BCBk4n2y1oNDL+m3l7j/w4yTq2+NEyn7n1odjfbw9trjqDALBgcqhkjOPQIBBQAE
+# ZzBlAjAIY1d2TXvodzdY/PdbPRtgSg+z1rMptAkSJgSAHKLad07lXXjyUDbw4bJs
+# 3d11Cy0CMQC0RrhgKRLf+mTeb5SV8wdsWRx0mee/y6GONzPOW7O2Rpca6e/YDT2g
+# M0mVK8U2+LShggMjMIIDHwYJKoZIhvcNAQkGMYIDEDCCAwwCAQEwajBVMQswCQYD
+# VQQGEwJHQjEYMBYGA1UEChMPU2VjdGlnbyBMaW1pdGVkMSwwKgYDVQQDEyNTZWN0
+# aWdvIFB1YmxpYyBUaW1lIFN0YW1waW5nIENBIFI0MQIRAOdO8lWwUE/626bf9/yL
+# oxUwDQYJYIZIAWUDBAICBQCgeTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwG
+# CSqGSIb3DQEJBTEPFw0yNjEyMjgyMzU4MjZaMD8GCSqGSIb3DQEJBDEyBDBvIZ7H
+# QDScOvTNn91xCCaCgWvp9FcPJl0BzHtHMOq6pbc5FE7T0Sgq/MdPIVdfZLMwDQYJ
+# KoZIhvcNAQEBBQAEggIAMi5C7vhxjbt7w3nSwe+ijxUx/BN5shHfauql23AcQ5qv
+# M44rg9Qq4du+SLsauyU6rDYLNptdLrso16jZ1Qa1eTvCEeMwug30Do0YNp+d4+hS
+# dDaWKEuyuXBJl1iuXjHKH1zABaGwRKRW82lSAYsALIPMvNTSWGRWLKCkD5Ind8Yu
+# yCPIgudlkAh3bSHombD5hJA+HxKV3kfm19LSsOvUiUqmGNvuLZ/eG5GNrFfkWoWS
+# 3sQK8lq99ha6ie6NY/OkES+YRXEjANWUqkYPp6qDnFbHkmErNTRBZa4E0n9UdkTs
+# EOxSED+cxOF76hHPY4uN6wkkie+qrs8MPDca6/gx+js60PzqH9/oVczU5AYQW1QT
+# YixioB/uabp2fPZLMyW6MwTCzKskys9mBM3ixIiJ4WwAYVZF9NJR21eCxnDrHXdD
+# 3MbA/A0wAb4F5dAaZCmbDa1fuNdNT5z4MoRhmk+0uZNOr2bxCzD5iAop7YGX1d4X
+# AbGV6gd6Hu2OH4bwYHAHxKN2RY6oawFlhVOmfS7TJzAb6pt6as0PcjgPMYwowIpY
+# 6J772RPRI992NLdgL6hjkvYdNn9VN3F70dxzCuFIfAezSH1p4lyXGHe7h2QJJhnH
+# W0uWyxV3BLlLKeVsK8aVlnSaMW5cxbE3AAGdyuLOAkI2gexPWatlu4kUUawziIE=
 # SIG # End signature block

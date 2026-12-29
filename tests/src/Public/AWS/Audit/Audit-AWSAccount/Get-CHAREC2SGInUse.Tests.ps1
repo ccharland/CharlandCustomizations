@@ -38,4 +38,10 @@ Describe 'Get-CHAREC2SGInUse' -Tag 'Unit' {
         $funcDef = (Get-Command Get-CHAREC2SGInUse).ScriptBlock.ToString()
         $funcDef | Should -Match 'UsedByCount'
     }
+
+    It 'Describes each Amazon MQ broker by BrokerId (regression #149)' {
+        $funcDef = (Get-Command Get-CHAREC2SGInUse).ScriptBlock.ToString()
+        $funcDef | Should -Match 'Get-MQBroker\s+-BrokerId\s+\$_\.BrokerId'
+        $funcDef | Should -Not -Match 'Get-MQBroker\s+@awsParams'
+    }
 }

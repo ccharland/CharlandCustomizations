@@ -6,3 +6,44 @@ Describe 'CharlandCustomizations manifest metadata' -Tag 'Unit' {
         $manifest.PrivateData.PSData.IconUri | Should -Be 'https://raw.githubusercontent.com/ccharland/CharlandCustomizations/main/assets/icon-512.png'
     }
 }
+
+BeforeDiscovery {
+    $script:HasAwsTools = [bool](Get-Module -ListAvailable -Name 'AWS.Tools.Common', 'AWSPowerShell.NetCore')
+}
+
+Describe 'CharlandCustomizations manifest PowerShell compatibility' -Tag 'Unit' {
+    BeforeAll {
+        $script:ManifestPath = Join-Path $PSScriptRoot '../../src/CharlandCustomizations/CharlandCustomizations.psd1'
+        $script:Manifest = Import-PowerShellDataFile -Path $script:ManifestPath
+    }
+
+    It 'requires PowerShell 7.6' {
+        [version]$script:Manifest.PowerShellVersion | Should -Be ([version]'7.6')
+    }
+
+    It 'is limited to the Core edition' {
+        $script:Manifest.CompatiblePSEditions | Should -Be @('Core')
+    }
+
+    It 'runs on a host that meets the minimum version' {
+        $PSVersionTable.PSVersion | Should -BeGreaterOrEqual ([version]$script:Manifest.PowerShellVersion)
+    }
+
+    It 'imports on the host pwsh (7.6 or later)' -Skip:(-not $script:HasAwsTools) {
+        $command = "`$env:CHAR_AUTO_INSTALL_AWS_TOOLS = 'true'; Import-Module '$($script:ManifestPath.Replace("'", "''"))' -ErrorAction Stop; (Get-Command -Name Find-CHARCFNStackError).Name"
+        $result = & pwsh -NoProfile -NonInteractive -Command $command 2>&1
+        $LASTEXITCODE | Should -Be 0
+        ($result | Out-String) | Should -Match 'Find-CHARCFNStackError'
+    }
+
+    It 'is rejected with a minimum-version error when the required version is higher than the host' {
+        $higher = Join-Path $TestDrive 'Higher'
+        New-Item -Path $higher -ItemType Directory | Out-Null
+        $manifestText = (Get-Content -Path $script:ManifestPath -Raw) -replace "PowerShellVersion = '7\.6'", "PowerShellVersion = '99.0'"
+        Set-Content -Path (Join-Path $higher 'Higher.psd1') -Value $manifestText
+        $command = "Import-Module '$((Join-Path $higher 'Higher.psd1').Replace("'", "''"))' -ErrorAction Stop"
+        $result = & pwsh -NoProfile -NonInteractive -Command $command 2>&1
+        $LASTEXITCODE | Should -Not -Be 0
+        ($result | Out-String) | Should -Match 'minimum.*PowerShell version'
+    }
+}

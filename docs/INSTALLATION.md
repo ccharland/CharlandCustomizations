@@ -2,11 +2,36 @@
 
 ## Prerequisites
 
-- PowerShell 7.2 or later
+- PowerShell 7.6 or later (Core edition). Windows PowerShell 5.1 is not supported.
 - One of the following AWS PowerShell modules:
   - `AWS.Tools.Common` (recommended - modular)
   - `AWSPowerShell.NetCore` (monolithic)
   - `AWSPowerShell` (legacy)
+
+## Supported platforms
+
+The module manifest sets `PowerShellVersion = '7.6'` and `CompatiblePSEditions = 'Core'`. `Import-Module` fails with a minimum-version error on PowerShell 7.5 and earlier, and on Windows PowerShell 5.1.
+
+- Supported: PowerShell 7.6 or later on Windows, Linux and macOS.
+- Not supported: Windows 7 and earlier, and Windows PowerShell 5.1 (Desktop edition).
+
+Check your version with:
+
+```powershell
+pwsh --version
+$PSVersionTable.PSVersion
+```
+
+### AWS CloudShell
+
+CloudShell ships its own PowerShell version, which can lag the current release. Before relying on the module there, run this in a CloudShell PowerShell session:
+
+```powershell
+pwsh --version
+Import-Module CharlandCustomizations -ErrorAction Stop
+```
+
+If the version is below 7.6, the import fails with the minimum-version error and the module cannot be used in that CloudShell session until AWS updates it.
 
 ## Quick Install
 

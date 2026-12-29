@@ -7,67 +7,263 @@ BeforeAll {
     Get-Module S3Customizations -All | Remove-Module -Force -ErrorAction SilentlyContinue
     $modulePath = Resolve-Path "$PSScriptRoot/../../../../../../src/CharlandCustomizations/Public/AWS/S3/S3Customizations.psm1"
     Import-Module $modulePath -Force
+
+    # Mock bodies run in module scope, so shared fake-bucket state lives in a global variable.
+    function Reset-FakeBucket {
+        param([string]$Region = 'us-east-1', [int]$FailOnDeleteCall = 0, [switch]$Empty, [switch]$Missing)
+        $global:CHARS3Fake = @{
+            Exists      = -not $Missing
+            Region      = $Region
+            DeleteCalls = 0
+            FailOn      = $FailOnDeleteCall
+            Deleted     = @()
+            Versions    = if ($Empty) { @() } else { @(
+                    [PSCustomObject]@{ Key = 'file1.txt'; VersionId = 'v1' }
+                    [PSCustomObject]@{ Key = 'file2.txt'; VersionId = 'v2' }
+                    [PSCustomObject]@{ Key = 'file4.txt'; VersionId = 'v4' }) }
+            Markers     = if ($Empty) { @() } else { @(
+                    [PSCustomObject]@{ Key = 'file3.txt'; VersionId = 'v3' }) }
+        }
+    }
+}
+
+AfterAll {
+    Remove-Variable -Name CHARS3Fake -Scope Global -ErrorAction SilentlyContinue
 }
 
 Describe 'Clear-CHARS3Bucket' -Tag 'Unit' {
 
     BeforeAll {
-        # Mock Get-S3Version to return versioned objects and delete markers
+        # Fake bucket: Get-S3Version lists what is left; Remove-S3Object removes one item,
+        # and throws on the Nth call when FailOn is set.
         Mock Get-S3Version {
             [PSCustomObject]@{
-                Versions      = @(
-                    [PSCustomObject]@{ Key = 'file1.txt'; VersionId = 'v1' }
-                    [PSCustomObject]@{ Key = 'file2.txt'; VersionId = 'v2' }
-                )
-                DeleteMarkers = @(
-                    [PSCustomObject]@{ Key = 'file3.txt'; VersionId = 'v3' }
-                )
+                Versions            = @($global:CHARS3Fake.Versions)
+                DeleteMarkers       = @($global:CHARS3Fake.Markers)
                 IsTruncated         = $false
                 NextKeyMarker       = $null
                 NextVersionIdMarker = $null
             }
         } -ModuleName S3Customizations
 
-        Mock Remove-S3Object {} -ModuleName S3Customizations
+        Mock Remove-S3Object {
+            $global:CHARS3Fake.DeleteCalls++
+            if ($global:CHARS3Fake.FailOn -and $global:CHARS3Fake.DeleteCalls -eq $global:CHARS3Fake.FailOn) {
+                throw 'Simulated AccessDenied'
+            }
+            $global:CHARS3Fake.Deleted += "$Key|$VersionId"
+            $global:CHARS3Fake.Versions = @($global:CHARS3Fake.Versions | Where-Object { $_.VersionId -ne $VersionId })
+            $global:CHARS3Fake.Markers = @($global:CHARS3Fake.Markers | Where-Object { $_.VersionId -ne $VersionId })
+        } -ModuleName S3Customizations
+
         Mock Remove-S3Bucket {} -ModuleName S3Customizations
+        Mock Test-S3Bucket { $global:CHARS3Fake.Exists } -ModuleName S3Customizations
+        Mock Get-S3BucketLocation { [PSCustomObject]@{ Value = $global:CHARS3Fake.Region } } -ModuleName S3Customizations
         Mock Read-Host { return 'test-bucket' } -ModuleName S3Customizations
+    }
+
+    BeforeEach {
+        Reset-FakeBucket
+    }
+
+    Context 'Invalid or ambiguous target makes zero delete calls' {
+
+        It 'Rejects <Name> before any AWS call' -ForEach @(
+            @{ Name = 'a wildcard'; Value = 'test-*' }
+            @{ Name = 'whitespace'; Value = 'test bucket' }
+            @{ Name = 'an uppercase name'; Value = 'Test-Bucket' }
+            @{ Name = 'a too-short name'; Value = 'ab' }
+            @{ Name = 'a name with consecutive dots'; Value = 'test..bucket' }
+            @{ Name = 'an IP-address name'; Value = '192.168.1.1' }
+        ) {
+            $caught = $null
+            try { $null = Clear-CHARS3Bucket -BucketName $Value -Force } catch { $caught = $_ }
+            $caught.FullyQualifiedErrorId | Should -BeLike 'CHARS3InvalidBucketName*'
+            $caught.CategoryInfo.Category | Should -Be 'InvalidArgument'
+            Should -Invoke Test-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Get-S3Version -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Rejects an array of bucket names' {
+            # The parameter binder or the name validation rejects it; either way nothing runs.
+            { Clear-CHARS3Bucket -BucketName 'bucket-one', 'bucket-two' -Force -ErrorAction Stop } |
+                Should -Throw
+            Should -Invoke Test-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Throws ObjectNotFound for a missing bucket and deletes nothing' {
+            Reset-FakeBucket -Missing
+            { Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -DeleteBucket -ErrorAction Stop } |
+                Should -Throw -ErrorId 'CHARS3BucketNotFound*'
+            Should -Invoke Get-S3Version -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Throws when -Region conflicts with the bucket region and deletes nothing' {
+            Reset-FakeBucket -Region 'eu-west-1'
+            { Clear-CHARS3Bucket -BucketName 'test-bucket' -Region 'us-east-1' -Force -ErrorAction Stop } |
+                Should -Throw -ErrorId 'CHARS3BucketRegionMismatch*'
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Throws when the region cannot be determined and deletes nothing' {
+            Mock Get-S3BucketLocation { throw 'Simulated lookup failure' } -ModuleName S3Customizations
+            { Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -ErrorAction Stop } |
+                Should -Throw -ErrorId 'CHARS3BucketRegionUnknown*'
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Detects the region and passes it to the S3 calls' {
+            Reset-FakeBucket -Region 'eu-west-1'
+            $null = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
+            Should -Invoke Remove-S3Object -Times 4 -Exactly -ModuleName S3Customizations -ParameterFilter { $Region -eq 'eu-west-1' }
+        }
+
+        It 'Treats an empty location as us-east-1' {
+            Reset-FakeBucket -Region ''
+            $result = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
+            $result.Region | Should -Be 'us-east-1'
+        }
+    }
+
+    Context 'Declined confirmation' {
+
+        It 'Throws a terminating error, returns no count and makes zero delete calls' {
+            Mock Read-Host { return 'wrong-name' } -ModuleName S3Customizations
+            $out = $null
+            $caught = $null
+            try { $out = Clear-CHARS3Bucket -BucketName 'test-bucket' -DeleteBucket 3>$null } catch { $caught = $_ }
+            $out | Should -BeNullOrEmpty
+            $caught.FullyQualifiedErrorId | Should -BeLike 'CHARS3ConfirmationRefused*'
+            $caught.CategoryInfo.Category | Should -Be 'PermissionDenied'
+            $caught.TargetObject.Status | Should -Be 'Refused'
+            Should -Invoke Get-S3Version -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
     }
 
     Context 'WhatIf behavior' {
 
-        It 'Does not call Remove-S3Object when -WhatIf is specified' {
-            # Act
-            Clear-CHARS3Bucket -BucketName 'test-bucket' -WhatIf
+        It 'Makes zero delete calls with -WhatIf -DeleteBucket and reports the plan' {
+            $result = Clear-CHARS3Bucket -BucketName 'test-bucket' -DeleteBucket -WhatIf
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+            $result.Status | Should -Be 'Preview'
+            $result.BucketName | Should -Be 'test-bucket'
+            $result.Region | Should -Be 'us-east-1'
+            $result.PlannedVersions | Should -Be 3
+            $result.PlannedMarkers | Should -Be 1
+            $result.BucketDeletePlanned | Should -BeTrue
+            $result.DeletedVersions | Should -Be 0
+            $result.BucketDeleted | Should -BeFalse
+        }
 
-            # Assert
-            Should -Not -Invoke Remove-S3Object -ModuleName S3Customizations
+        It 'Still deletes nothing with -WhatIf -Force' {
+            $null = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -DeleteBucket -WhatIf
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
         }
     }
 
-    Context 'Happy path' {
+    Context 'Result objects and streams' {
 
-        It 'Calls Remove-S3Object for each versioned object and delete marker with -Force' {
-            # Act
-            Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
-
-            # Assert — 2 versions + 1 delete marker = 3 calls
-            Should -Invoke Remove-S3Object -Times 3 -Exactly -ModuleName S3Customizations
+        It 'Returns Success with counts and only one object on the success pipeline' {
+            $result = @(Clear-CHARS3Bucket -BucketName 'test-bucket' -Force)
+            $result.Count | Should -Be 1
+            $result[0] | Should -BeOfType [PSCustomObject]
+            $result[0].Status | Should -Be 'Success'
+            $result[0].DeletedVersions | Should -Be 3
+            $result[0].DeletedMarkers | Should -Be 1
+            $result[0].BucketDeleted | Should -BeFalse
+            Should -Invoke Remove-S3Object -Times 4 -Exactly -ModuleName S3Customizations
         }
 
-        It 'Passes correct Key and VersionId for each version' {
-            # Act
-            Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
+        It 'Passes correct Key and VersionId for each version and marker' {
+            $null = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
+            foreach ($pair in @(@('file1.txt', 'v1'), @('file2.txt', 'v2'), @('file3.txt', 'v3'), @('file4.txt', 'v4'))) {
+                $k = $pair[0]; $v = $pair[1]
+                Should -Invoke Remove-S3Object -ModuleName S3Customizations -ParameterFilter { $Key -eq $k -and $VersionId -eq $v }
+            }
+        }
 
-            # Assert
-            Should -Invoke Remove-S3Object -ModuleName S3Customizations -ParameterFilter {
-                $Key -eq 'file1.txt' -and $VersionId -eq 'v1'
-            }
-            Should -Invoke Remove-S3Object -ModuleName S3Customizations -ParameterFilter {
-                $Key -eq 'file2.txt' -and $VersionId -eq 'v2'
-            }
-            Should -Invoke Remove-S3Object -ModuleName S3Customizations -ParameterFilter {
-                $Key -eq 'file3.txt' -and $VersionId -eq 'v3'
-            }
+        It 'Returns NoChange for an empty bucket' {
+            Reset-FakeBucket -Empty
+            $result = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
+            $result.Status | Should -Be 'NoChange'
+            Should -Invoke Remove-S3Object -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Returns Success and deletes the bucket with -DeleteBucket' {
+            $result = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -DeleteBucket
+            $result.Status | Should -Be 'Success'
+            $result.BucketDeleted | Should -BeTrue
+            Should -Invoke Remove-S3Bucket -Times 1 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Sends status text to the verbose stream, not the success pipeline' {
+            $verbose = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -Verbose 4>&1 |
+                Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }
+            @($verbose).Count | Should -BeGreaterThan 0
+        }
+    }
+
+    Context 'Partial failure and retry' {
+
+        It 'Reports PartialFailure with counts and remaining work when a delete fails' {
+            Reset-FakeBucket -FailOnDeleteCall 2
+            $err = $null
+            $result = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -ErrorVariable err -ErrorAction SilentlyContinue
+            $result.Status | Should -Be 'PartialFailure'
+            $result.DeletedVersions | Should -Be 1
+            $result.FailedVersions | Should -Be 1
+            $result.RemainingVersions | Should -Be 2   # the failed version (v2) and v4
+            $result.RemainingMarkers | Should -Be 1
+            $result.Message | Should -Match 'file2.txt'
+            @($err | Where-Object FullyQualifiedErrorId -like 'CHARS3PartialFailure*').Count | Should -Be 1
+            # The run stops at the first failure.
+            Should -Invoke Remove-S3Object -Times 2 -Exactly -ModuleName S3Customizations
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Does not delete the bucket after a partial failure' {
+            Reset-FakeBucket -FailOnDeleteCall 4
+            $result = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -DeleteBucket -ErrorAction SilentlyContinue
+            $result.Status | Should -Be 'PartialFailure'
+            $result.BucketDeleted | Should -BeFalse
+            Should -Invoke Remove-S3Bucket -Times 0 -Exactly -ModuleName S3Customizations
+        }
+
+        It 'Throws with -ErrorAction Stop after a partial failure' {
+            Reset-FakeBucket -FailOnDeleteCall 1
+            { Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -ErrorAction Stop } |
+                Should -Throw -ErrorId 'CHARS3PartialFailure*'
+        }
+
+        It 'Retry deletes only the remaining versions and delete markers' {
+            Reset-FakeBucket -FailOnDeleteCall 2
+            $first = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force -ErrorAction SilentlyContinue
+            $first.Status | Should -Be 'PartialFailure'
+            $deletedFirst = @($global:CHARS3Fake.Deleted)
+            $deletedFirst | Should -Be @('file1.txt|v1')
+
+            # Retry: the failure was transient, so stop failing and rerun the same command.
+            $global:CHARS3Fake.FailOn = 0
+            $global:CHARS3Fake.DeleteCalls = 0
+            $global:CHARS3Fake.Deleted = @()
+            $retry = Clear-CHARS3Bucket -BucketName 'test-bucket' -Force
+            $retry.Status | Should -Be 'Success'
+            $retry.DeletedVersions | Should -Be 2
+            $retry.DeletedMarkers | Should -Be 1
+            $global:CHARS3Fake.DeleteCalls | Should -Be 3
+            $global:CHARS3Fake.Deleted | Should -Not -Contain 'file1.txt|v1' -Because 'it was already deleted: the retry runs only what remains'
+            @($global:CHARS3Fake.Deleted) | Sort-Object | Should -Be @('file2.txt|v2', 'file3.txt|v3', 'file4.txt|v4')
         }
     }
 }
