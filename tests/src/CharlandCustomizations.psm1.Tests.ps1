@@ -78,4 +78,15 @@ try {
         ($result | Out-String) | Should -Match 'Version 5\+ is required'
         $LASTEXITCODE | Should -Not -Be 0
     }
+
+    It 'names the installed version and the minimum in the too-old error' {
+        $script:ModuleContent | Should -Match "minimumAwsVersion = \[version\]'5\.0\.0'"
+        $script:ModuleContent | Should -Match 'minimum \$minimumAwsVersion'
+    }
+
+    It 'documents the same AWS PowerShell baseline as the loader' {
+        $doc = Get-Content -Path (Join-Path $script:RepoRoot 'docs/INSTALLATION.md') -Raw
+        $doc | Should -Match 'AWS PowerShell module baseline'
+        $doc | Should -Match '\*\*5\.0\.0\*\*'
+    }
 }

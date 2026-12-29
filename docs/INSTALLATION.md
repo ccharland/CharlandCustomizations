@@ -8,6 +8,19 @@
   - `AWSPowerShell.NetCore` (monolithic)
   - `AWSPowerShell` (legacy)
 
+### AWS PowerShell module baseline
+
+The minimum supported version is **5.0.0**. Newer versions work. The check is a floor, not a pin.
+
+| Module | Minimum | Used for |
+|---|---|---|
+| `AWS.Tools.Common` or `AWSPowerShell.NetCore` | 5.0.0 | Always. Checked on import |
+| `AWS.Tools.<Service>` (EC2, S3, IAM and so on) | 5.0.0 | Only the functions that call that service. The cmdlet must exist before the first AWS call |
+
+The module does not set `RequiredModules` in its manifest. It accepts either the modular `AWS.Tools.*` set or the monolithic `AWSPowerShell.NetCore`, and `RequiredModules` can only name one of them.
+
+If the installed version is too old, import stops with an error that names the module, the version found and the minimum. Fix it with `Update-AWSToolsModule` (for `AWS.Tools.*`) or `Update-Module AWSPowerShell.NetCore`.
+
 ## Quick Install
 
 ### Option 1: PowerShell Gallery (Recommended)

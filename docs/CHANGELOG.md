@@ -3,6 +3,8 @@
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
 ## [Unreleased]
+### Changed
+- AWS PowerShell baseline defined as 5.0.0 or later and documented in `docs/INSTALLATION.md`. The import error now names the module, the version found and the minimum. The manifest keeps `RequiredModules` unset because either `AWS.Tools.*` or `AWSPowerShell.NetCore` is accepted (#116). The signature block of `CharlandCustomizations.psm1` was removed and must be re-applied
 ### Infrastructure
 - Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
 - `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
