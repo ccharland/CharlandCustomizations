@@ -190,6 +190,7 @@ PrivateData = @{
             'IAMPolicyAudit',
             'Lambda',
             'MultiAccount',
+            'MultiRegion',
             'PatchCompliance',
             'PowerShell',
             'PowerShell7',
