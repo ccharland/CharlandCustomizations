@@ -29,9 +29,10 @@
       the error is caught and a result object with the Error property populated is
       emitted for that profile/region combination. Processing continues with the
       next region or profile.
-    - If a ScriptBlock returns no data, an empty tracking object is emitted so
-      every profile/region combination produces at least one output row. Use
-      -SuppressEmptyResult to skip these placeholders when you only want real data.
+    - If a ScriptBlock returns no data, nothing is emitted for that profile/region
+      combination (-SuppressEmptyResult is on by default). Use
+      -SuppressEmptyResult:$false to emit an empty tracking object instead, so every
+      profile/region combination produces at least one output row.
     - Every output object includes an Error property (null on success) so that
       Format-Table and other formatters display columns consistently regardless
       of whether some iterations failed.
@@ -64,10 +65,13 @@
     When specified, adds a ProfileName property to each output object.
 
 .PARAMETER SuppressEmptyResult
-    When specified, does not emit an object to the pipeline for profile/region
-    combinations where the ScriptBlock returned no data. By default an empty
-    tracking object is emitted so every iteration produces at least one output row;
-    this switch suppresses that placeholder when you only want real results.
+    On by default. Does not emit an object to the pipeline for profile/region
+    combinations where the ScriptBlock returned no data. Pass
+    -SuppressEmptyResult:$false to emit an empty tracking object for those
+    combinations, so every iteration produces at least one output row.
+
+    Breaking change in 1.0.0: before 1.0.0 the placeholder was emitted unless
+    -SuppressEmptyResult was specified.
 
 .PARAMETER NoProgress
     Suppress progress bar output.
@@ -199,6 +203,11 @@
 
   begin {
     $null = Test-CHARAWSCmdlet -Name 'Get-STSCallerIdentity'
+
+    # -SuppressEmptyResult is on by default; -SuppressEmptyResult:$false turns it off.
+    if (-not $PSBoundParameters.ContainsKey('SuppressEmptyResult')) {
+      $SuppressEmptyResult = [switch]$true
+    }
 
     # When -OutputSubTemplate is specified, emit a function stub for use as a ScriptBlock
     if ($OutputSubTemplate) {
@@ -577,10 +586,10 @@
 }
 
 # SIG # Begin signature block
-# MIIgygYJKoZIhvcNAQcCoIIguzCCILcCAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# MIIgywYJKoZIhvcNAQcCoIIgvDCCILgCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCDYUPjag37DxLdy
-# nERmTiJ2NondzYtoJ9eU5GueTjP9dKCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCD1NW38Ry+n+ChF
+# 3vBas4fSW9h548ijzok0tXaDWr+tdaCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
 # /xLZmv82guWnMAoGCCqGSM49BAMDMHwxCzAJBgNVBAYTAlVTMQ4wDAYDVQQIDAVU
 # ZXhhczEQMA4GA1UEBwwHSG91c3RvbjEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9u
 # MTEwLwYDVQQDDChTU0wuY29tIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkg
@@ -726,30 +735,30 @@
 # BEvgsbxe25yEhJ0IdGa1pwCYsarldJhJVMdNcAOU7jyIMqHcczav3wtIXp/SwbXZ
 # 3xX0mfsLfANSJ47G4qPgx1atb6GIlTaQXzu/p4fTQeAIUVzZXT4K984IyfuO7NLj
 # WMtog1wGUpZD98pv+4Mt9Y5bvfPUjaUVjtePy1DVdi0rl5ESNYi0zyOmXVxtA5zz
-# xu1H7RdLZOZugT/XjX69rY9bMYIEyDCCBMQCAQEwgYwweDELMAkGA1UEBhMCVVMx
+# xu1H7RdLZOZugT/XjX69rY9bMYIEyTCCBMUCAQEwgYwweDELMAkGA1UEBhMCVVMx
 # DjAMBgNVBAgMBVRleGFzMRAwDgYDVQQHDAdIb3VzdG9uMREwDwYDVQQKDAhTU0wg
 # Q29ycDE0MDIGA1UEAwwrU1NMLmNvbSBDb2RlIFNpZ25pbmcgSW50ZXJtZWRpYXRl
 # IENBIEVDQyBSMgIQUR3u8+0Mq1hXs5hyxM0vzzANBglghkgBZQMEAgEFAKCBhDAY
 # BgorBgEEAYI3AgEMMQowCKACgAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3
 # AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEi
-# BCBxqxguxJEGtAvw1QypKLL6Iz1C3oTShn7JX3iL1BkI8zALBgcqhkjOPQIBBQAE
-# ZjBkAjBmZtTsgqY2bupCUygcRLSE6RhXc9ncRwyxaUsKLf+r6rEx+v2dASyDxInZ
-# jZ4cqAwCMAa1mYIfVlFZf19Q43n3VJIMN6RExTXNDNoFG9JqYObjSN66UTnjTE9l
-# aDQDqWQiU6GCAyMwggMfBgkqhkiG9w0BCQYxggMQMIIDDAIBATBqMFUxCzAJBgNV
-# BAYTAkdCMRgwFgYDVQQKEw9TZWN0aWdvIExpbWl0ZWQxLDAqBgNVBAMTI1NlY3Rp
-# Z28gUHVibGljIFRpbWUgU3RhbXBpbmcgQ0EgUjQxAhEA507yVbBQT/rbpt/3/Iuj
-# FTANBglghkgBZQMEAgIFAKB5MBgGCSqGSIb3DQEJAzELBgkqhkiG9w0BBwEwHAYJ
-# KoZIhvcNAQkFMQ8XDTI2MDgyMzIxMTM0N1owPwYJKoZIhvcNAQkEMTIEMJyidWr4
-# jUWlYrUPlPi6bBYAx1I3abTyvtIdLzQp3yVeOKeNoIp8wsAqdg7doKUsMjANBgkq
-# hkiG9w0BAQEFAASCAgCOi0KSV2A+78EiMEwfGWyJ4txl79KEmBu32T46IUmd9FPp
-# KjZujaNwlSegiIt60vgwK2tXm9KI4TvLLcW+w/cZIm8yyJAmmZWkdpbKpXVW0zLB
-# 89LRcgpHVFuUF8xSKO2jmKbNBrt9tMb9UQKrZDmdscd6uqrXwtTzL3h0Qlh74cc0
-# hFXppkaadV7nhG3AVGtgYtEh0kRH1Vln4b0jJ7NyjJ9rFwA7qv9hE68YxB9lV10e
-# ulrsf3weYbSFEKIUMrtuRjcjMiEyfdQAmSzAYXnd1r/N3AKQHRikfOMrPChqhIFN
-# /Y21/UgrnyqHvwWqLQHUylTlc1sJoGumRMLAdEr06m8PPTA4Xiua/V1reU8NhlVC
-# wv1wCmQj1cM5CJ+J5qatowkw9F9tqhxOrV7I5y+0myeRORgaWU+H5iFLsg45UG8E
-# Zj9WkrU88fz4zt5BioJV+lgXhDRos5a0ddzdZ+6+up5pwphAHwKtcawupDVS6qr2
-# e5gIbK9gCccjRVFkbRLpf/XlpHR69vSPQlDvkQj8/czV64/yhplNXuVC6oPLItir
-# gMpBfXGfDnp10LcPN7nVeF8A/wWrc5YTb1JfO0MEA3ypscm+/IWtxvDSn3qmz/pS
-# O0CJkDtc260QLeNwa5ce8z57txyg3CgfPJQQBhz6lv6/VZplGCiE8fUyAkQv9A==
+# BCBjwuYRXkd5B4HyLwwjcDyCSt5JZFHc6/VWlRzaWvLIjTALBgcqhkjOPQIBBQAE
+# ZzBlAjEAh+yrVhlpVpo0E40nnZBILVScPwUmcAc/+f7yzxMYIH79aB+d3dPxa1GB
+# 8nwWkO/PAjA9bZLiKK4gyCjxV0kA6/aIMc77d16LRhhMpjI3ORV9UkjogWXa5+E1
+# is+HPVD/kJ2hggMjMIIDHwYJKoZIhvcNAQkGMYIDEDCCAwwCAQEwajBVMQswCQYD
+# VQQGEwJHQjEYMBYGA1UEChMPU2VjdGlnbyBMaW1pdGVkMSwwKgYDVQQDEyNTZWN0
+# aWdvIFB1YmxpYyBUaW1lIFN0YW1waW5nIENBIFI0MQIRAOdO8lWwUE/626bf9/yL
+# oxUwDQYJYIZIAWUDBAICBQCgeTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwG
+# CSqGSIb3DQEJBTEPFw0yNjEyMjgyMjU3NDdaMD8GCSqGSIb3DQEJBDEyBDBuXv6c
+# +PascNIEiQW5nQVExFg8oEaKjg6X2X2uz7RxveMtL6n45Vr9ZJ6kLreHG3cwDQYJ
+# KoZIhvcNAQEBBQAEggIAZhy0B/8FqjVLly+Ufb5oiYQK3SN0tfGfp1EOxcD9S1gF
+# AETM/yGKRkX77k5ajMGzJWXDi+yS7pyHcTWsOwgmdrz4b0OBgSeLo9NhJ+lT6xGa
+# OULwvRZdAPNi9mFr1s2P+wkjPRx/qnrMsyLGC605fWsOav/aVK+BMC5JRiW0RPFz
+# C1UGh/v/WjzVXFGrC3ImhQAW8aIB8Sx6/JbqRt26uzSKpx1qrXtHIoXgy2JoMApk
+# o6JV/Pn5Q02D/fiQwAP+EB2voZC88m92jCnHGmv+Xd7hL79UsxqPJu4YtDCRDkhu
+# cJI1X8NVUqmbSYaOLHBXUa02RaVYSg/GQGNkazvaI7v5r0QO3VFkMDpbO88G+dtO
+# x7zI84EzszJrrUIT8Re7VqseBVRCvlZNAWrlgdKSai3x3a4KDeA5qm3yBCLpvJVZ
+# OAHHozaJqErHruS7sO+b7hYE3mcyR+XVO5mxOoXvDjFzbC5DD04Kth63mayE4hpG
+# VjNiIoMAzIQglkcfgLcYy2zJZYSjZBGcUcIfc9gnBMOezyPWTV5D8ivvkFUorPkN
+# gCeZZop1Oy8Hdv4foMamNgGoQp+uUni6n7t34mG6kYey5nQQ4PFQVaNIcmgzHvtk
+# gb03msu0SSDd3A/IjshIuyt6+Rb3u6sRAjjUzOB4pJq0uSh+5oV4t1SB2rDGUZc=
 # SIG # End signature block

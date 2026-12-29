@@ -690,14 +690,72 @@ Describe 'Invoke-CHARScriptMultiRegionProfile' -Tag 'Unit' {
 
     Context 'Empty ScriptBlock results produce tracking object' {
 
-        It 'Produces output even when ScriptBlock returns nothing' {
+        It 'Produces output when ScriptBlock returns nothing and -SuppressEmptyResult:$false is specified' {
             $sb = { }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                -Region 'us-east-1' `
+                -ScriptBlock $sb `
+                -SuppressEmptyResult:$false)
+
+            $results.Count | Should -BeGreaterOrEqual 1
+        }
+
+        It 'Produces one tracking object per profile/region with -SuppressEmptyResult:$false' {
+            $sb = { }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'dev', 'prod' `
+                -Region 'us-east-1', 'eu-west-1' `
+                -ScriptBlock $sb `
+                -SuppressEmptyResult:$false)
+
+            $results.Count | Should -Be 4
+        }
+    }
+
+    Context 'SuppressEmptyResult default' {
+
+        It 'Does not emit output by default when ScriptBlock returns nothing' {
+            $sb = { }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                -Region 'us-east-1', 'us-west-2' `
+                -ScriptBlock $sb)
+
+            $results.Count | Should -Be 0
+        }
+
+        It 'Does not throw by default when all results are empty' {
+            $sb = { }
+
+            {
+                Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                    -Region 'us-east-1' `
+                    -ScriptBlock $sb
+            } | Should -Not -Throw
+        }
+
+        It 'Still emits real results by default' {
+            $sb = { [PSCustomObject]@{ Name = 'TestResource' } }
 
             $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
                 -Region 'us-east-1' `
                 -ScriptBlock $sb)
 
-            $results.Count | Should -BeGreaterOrEqual 1
+            $results.Count | Should -Be 1
+            $results[0].Name | Should -Be 'TestResource'
+        }
+
+        It 'Still emits error results by default when ScriptBlock throws' {
+            $sb = { throw 'SCP denied access' }
+
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'myprofile' `
+                -Region 'us-east-1' `
+                -ScriptBlock $sb `
+                -WarningVariable w 3>$null)
+
+            $results.Count | Should -Be 1
+            $results[0].Error | Should -BeLike '*SCP denied access*'
         }
     }
 
@@ -938,6 +996,51 @@ Describe 'Invoke-CHARScriptMultiRegionProfile' -Tag 'Unit' {
         It 'Default parameter set is Execute' {
             $cmd = Get-Command Invoke-CHARScriptMultiRegionProfile
             $cmd.DefaultParameterSet | Should -Be 'Execute'
+        }
+    }
+
+    Context 'Empty-result default with mixed results (1.0.0 breaking change)' {
+
+        BeforeEach {
+            # Region 'us-west-2' fails, 'eu-west-1' returns nothing, 'us-east-1' returns data.
+            $script:mixedBlock = {
+                switch ($Region) {
+                    'us-east-1' { [PSCustomObject]@{ Name = 'Data' } }
+                    'us-west-2' { throw 'SCP denied access' }
+                    default { }
+                }
+            }
+        }
+
+        It 'Emits data and error rows but no empty row by default' {
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'p1' `
+                -Region 'us-east-1', 'us-west-2', 'eu-west-1' `
+                -ScriptBlock $script:mixedBlock -IncludeRegion -WarningAction SilentlyContinue)
+
+            $results.Count | Should -Be 2
+            $results.Region | Should -Not -Contain 'eu-west-1'
+            @($results | Where-Object { $_.Error }).Count | Should -Be 1
+            ($results | Where-Object { $_.Error }).Region | Should -Be 'us-west-2'
+        }
+
+        It 'Keeps error rows visible with an explicit -SuppressEmptyResult' {
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'p1' `
+                -Region 'us-west-2' -ScriptBlock $script:mixedBlock -SuppressEmptyResult `
+                -WarningAction SilentlyContinue)
+
+            $results.Count | Should -Be 1
+            $results[0].Error | Should -BeLike '*SCP denied access*'
+        }
+
+        It 'Restores the empty tracking row with -SuppressEmptyResult:$false' {
+            $results = @(Invoke-CHARScriptMultiRegionProfile -ProfileName 'p1' `
+                -Region 'us-east-1', 'us-west-2', 'eu-west-1' `
+                -ScriptBlock $script:mixedBlock -IncludeRegion -SuppressEmptyResult:$false `
+                -WarningAction SilentlyContinue)
+
+            $results.Count | Should -Be 3
+            $results.Region | Should -Contain 'eu-west-1'
+            @($results | Where-Object { $_.Error }).Count | Should -Be 1
         }
     }
 }
