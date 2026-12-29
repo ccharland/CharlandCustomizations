@@ -2,31 +2,6 @@
 
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
-## [1.0.0] - 2026-12-29
-First stable release: the `1.0.0-prerelease1` content plus the fix below.
-### Changed
-- Module description (manifest and `README.md`) now leads with `Invoke-CHARScriptMultiRegionProfile`. Gallery tags trimmed from 32 to 18 (duplicates and broad tags removed; `MultiRegion` and `PSEdition_Core` added). `assets/psgallery-description.md` is no longer used (the Gallery page shows the manifest `Description`); its content is now `unused`, and the file stays because `publish.yml` checks that it exists. The manifest signature block was removed and must be re-applied
-### Fixed
-- `publish.yml` — the "Remind to sync PSGallery description" step failed to parse (`$version:` read as a scoped variable), so the publish job reported failure after a successful publish and "Lock release tag" was skipped. Uses `${version}` now (#184)
-
-## [1.0.0-prerelease1] - 2026-12-29
-### Breaking Changes
-- `Invoke-CHARScriptMultiRegionProfile` — `-SuppressEmptyResult` is now on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass `-SuppressEmptyResult:$false` to restore the old behavior. Error results are still emitted.
-- `Clear-CHARS3Bucket` — now emits one `[PSCustomObject]` with a `Status` property (`Preview`, `NoChange`, `Success` or `PartialFailure`) plus `BucketName`, `Region`, `DeletedVersions`, `DeletedMarkers`, failed and remaining counts and `BucketDeleted`, instead of an `Int32` count. Status and progress text moved from the success pipeline to the verbose and information streams. A declined confirmation, an invalid bucket name, a missing bucket or a `-Region` that does not match the bucket now throws a terminating, categorized error before any delete (#172). `-Force` skips only the typed confirmation; it does not bypass validation or `-WhatIf`. After a partial failure, rerun the command to delete only the remaining versions and delete markers
-### Changed
-- Minimum PowerShell version is now 7.6 (`PowerShellVersion = '7.6'`, Core edition only). Windows 7 and earlier and Windows PowerShell 5.1 are unsupported. Manifest description, tags, README, installation guide, help and `assets/psgallery-description.md` (#156) now use the same description and include a read-only `Find-CHARCFNStackError` example (#172)
-### Fixed
-- `Get-CHAREC2SGInUse` — MQ brokers are now described by `BrokerId` (#149). `Audit-AWSAccount.psm1` changed, so the signature block must be re-applied
-- `Scripts/Build-Module.ps1` — the tag collision check no longer aborts when the existing release tag points at `HEAD`. `publish.yml` builds the tagged commit, so since the check began matching `v`-prefixed tags (#172) every publish failed with "tag 'v1.0.0-prerelease1' already exists". A tag on any other commit still aborts the build. The signature block was removed and must be re-applied
-### Infrastructure
-- `powershell-version-compat.yml` prints `pwsh --version` on Linux, Windows and macOS runners and asserts `Import-Module` fails on pinned PowerShell 7.5.4 (#172)
-- Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
-- `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
-- `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied
-- `Scripts/Build-Module.ps1 -PrepareRelease` now uses the full prerelease version (`ModuleVersion` plus `PSData.Prerelease`, for example `1.0.0-preview1`), matching `auto-tag-publish.yml` and `publish.yml`. It writes the changelog heading `## [1.0.0-preview1]` for a preview and `## [1.0.0]` for stable, prints `v`-prefixed tag and `publish/v<version>` branch names, and its tag-collision check covers both `v<version>` and the bare version. Fixed the `v${$version}` text in its changelog messages (#172). The signature block was removed and must be re-applied
-- `publish.yml` — after each publish, the job summary shows the PowerShell Gallery description file and the Gallery edit link, and the job fails if `assets/psgallery-description.md` is missing (#156)
-- Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
-
 ## [1.1.0] - 2026-12-27
 ### Added
 - `KMS-Customizations.psm1` — new nested module under `Public/AWS/KMS/` with read-only KMS audit functions (#85)
@@ -60,6 +35,31 @@ First stable release: the `1.0.0-prerelease1` content plus the fix below.
 - `Test-CHARConfigRecordedPrincipal` — honors `RecordingStrategy` (exclusions override the AllSupported flags), warns about an unusable recorder once per invocation, and returns `NotRecorded` with a warning when the Config lookup fails (#170)
 ### Deferred
 - A "key last used" report. Its data source is undecided, so v1 ships without it.
+
+## [1.0.0] - 2026-12-29
+First stable release: the `1.0.0-prerelease1` content plus the fix below.
+### Changed
+- Module description (manifest and `README.md`) now leads with `Invoke-CHARScriptMultiRegionProfile`. Gallery tags trimmed from 32 to 18 (duplicates and broad tags removed; `MultiRegion` and `PSEdition_Core` added). `assets/psgallery-description.md` is no longer used (the Gallery page shows the manifest `Description`); its content is now `unused`, and the file stays because `publish.yml` checks that it exists. The manifest signature block was removed and must be re-applied
+### Fixed
+- `publish.yml` — the "Remind to sync PSGallery description" step failed to parse (`$version:` read as a scoped variable), so the publish job reported failure after a successful publish and "Lock release tag" was skipped. Uses `${version}` now (#184)
+
+## [1.0.0-prerelease1] - 2026-12-29
+### Breaking Changes
+- `Invoke-CHARScriptMultiRegionProfile` — `-SuppressEmptyResult` is now on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass `-SuppressEmptyResult:$false` to restore the old behavior. Error results are still emitted.
+- `Clear-CHARS3Bucket` — now emits one `[PSCustomObject]` with a `Status` property (`Preview`, `NoChange`, `Success` or `PartialFailure`) plus `BucketName`, `Region`, `DeletedVersions`, `DeletedMarkers`, failed and remaining counts and `BucketDeleted`, instead of an `Int32` count. Status and progress text moved from the success pipeline to the verbose and information streams. A declined confirmation, an invalid bucket name, a missing bucket or a `-Region` that does not match the bucket now throws a terminating, categorized error before any delete (#172). `-Force` skips only the typed confirmation; it does not bypass validation or `-WhatIf`. After a partial failure, rerun the command to delete only the remaining versions and delete markers
+### Changed
+- Minimum PowerShell version is now 7.6 (`PowerShellVersion = '7.6'`, Core edition only). Windows 7 and earlier and Windows PowerShell 5.1 are unsupported. Manifest description, tags, README, installation guide, help and `assets/psgallery-description.md` (#156) now use the same description and include a read-only `Find-CHARCFNStackError` example (#172)
+### Fixed
+- `Get-CHAREC2SGInUse` — MQ brokers are now described by `BrokerId` (#149). `Audit-AWSAccount.psm1` changed, so the signature block must be re-applied
+- `Scripts/Build-Module.ps1` — the tag collision check no longer aborts when the existing release tag points at `HEAD`. `publish.yml` builds the tagged commit, so since the check began matching `v`-prefixed tags (#172) every publish failed with "tag 'v1.0.0-prerelease1' already exists". A tag on any other commit still aborts the build. The signature block was removed and must be re-applied
+### Infrastructure
+- `powershell-version-compat.yml` prints `pwsh --version` on Linux, Windows and macOS runners and asserts `Import-Module` fails on pinned PowerShell 7.5.4 (#172)
+- Added a `develop` branch workflow for planning the next and N+2 releases: `pr-quality-gate.yml`, `branch-path-policy.yml` and `signature-compliance.yml` now run for pull requests into `develop`, and `main-status-checks.yml` runs for pushes to `develop`
+- `pr-quality-gate.yml` and `main-status-checks.yml` can now be run on demand (`workflow_dispatch`)
+- `Scripts/Test-BranchPathPolicy.ps1` — new `-TargetBranch` parameter; a same-repository pull request between `develop` and `main` passes the path policy, and `branch-path-policy.yml` supplies the target. The signature block was removed and must be re-applied
+- `Scripts/Build-Module.ps1 -PrepareRelease` now uses the full prerelease version (`ModuleVersion` plus `PSData.Prerelease`, for example `1.0.0-preview1`), matching `auto-tag-publish.yml` and `publish.yml`. It writes the changelog heading `## [1.0.0-preview1]` for a preview and `## [1.0.0]` for stable, prints `v`-prefixed tag and `publish/v<version>` branch names, and its tag-collision check covers both `v<version>` and the bare version. Fixed the `v${$version}` text in its changelog messages (#172). The signature block was removed and must be re-applied
+- `publish.yml` — after each publish, the job summary shows the PowerShell Gallery description file and the Gallery edit link, and the job fails if `assets/psgallery-description.md` is missing (#156)
+- Added ADR-011 (develop branch and release planning), a "Target Branch" section in `CONTRIBUTING.md`, and a "Release Flow with Develop" section in `docs/BUILD-PROCESS.md`
 
 ## [0.9.0] - 2026-11-22
 ### Added
