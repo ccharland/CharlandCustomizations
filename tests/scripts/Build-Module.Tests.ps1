@@ -539,7 +539,7 @@ Describe 'Build-Module' -Tag 'Unit' {
 
         BeforeAll {
             # Fixture repository layout in a temp directory; the script resolves docs/CHANGELOG.md from its own location
-            $script:FixtureRoot = Join-Path $env:KIROCREW_SCRATCH "prepare-release-$([guid]::NewGuid().ToString('N'))"
+            $script:FixtureRoot = Join-Path ([System.IO.Path]::GetTempPath()) "prepare-release-$([guid]::NewGuid().ToString('N'))"
             $null = New-Item -Path (Join-Path $script:FixtureRoot 'Scripts') -ItemType Directory -Force
             $null = New-Item -Path (Join-Path $script:FixtureRoot 'docs') -ItemType Directory -Force
             $null = New-Item -Path (Join-Path $script:FixtureRoot 'src/CharlandCustomizations') -ItemType Directory -Force
