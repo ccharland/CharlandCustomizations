@@ -300,7 +300,7 @@ jobs:
               '</details>'
           ) -join "`n"
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary
-          Write-Host "::notice::Update the PSGallery description for $version: $editUrl"
+          Write-Host "::notice::Update the PSGallery description for ${version}: $editUrl"
 
   protect-tag:
     name: Lock release tag

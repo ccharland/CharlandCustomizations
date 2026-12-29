@@ -2,6 +2,10 @@
 
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
+## [Unreleased]
+### Fixed
+- `publish.yml` — the "Remind to sync PSGallery description" step failed to parse (`$version:` read as a scoped variable), so the publish job reported failure after a successful publish and "Lock release tag" was skipped. Uses `${version}` now (#156)
+
 ## [1.0.0-prerelease1] - 2026-12-29
 ### Breaking Changes
 - `Invoke-CHARScriptMultiRegionProfile` — `-SuppressEmptyResult` is now on by default. Profile/region combinations where the ScriptBlock returns no data no longer emit an empty tracking object. Pass `-SuppressEmptyResult:$false` to restore the old behavior. Error results are still emitted.
