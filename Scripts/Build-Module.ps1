@@ -304,7 +304,21 @@ try { git fetch --tags --quiet 2>$null } catch { }
 
 # Check the v-prefixed tag that auto-tagging creates and the bare version
 $existingTag = @(git tag -l $releaseTag 2>$null) + @(git tag -l $releaseVersion 2>$null) | Where-Object { $_ }
+
+# Building the tagged commit itself (publish.yml checks out the release tag) is not a collision
+$tagAtHead = $false
 if ($existingTag) {
+    $headCommit = git rev-parse --verify --quiet 'HEAD^{commit}' 2>$null
+    $tagCommit = @($existingTag | ForEach-Object { git rev-parse --verify --quiet "refs/tags/$_^{commit}" 2>$null })
+    $tagAtHead = [bool]$headCommit -and
+        $tagCommit.Count -eq @($existingTag).Count -and
+        @($tagCommit | Where-Object { $_ -ne $headCommit }).Count -eq 0
+}
+
+if ($existingTag -and $tagAtHead) {
+    Write-Output "  Tag '$releaseTag' points at HEAD; building the tagged release"
+}
+elseif ($existingTag) {
     Write-Error "Build aborted: tag '$releaseTag' already exists in the repository. Bump the version before building."
     exit 1
 }
@@ -701,11 +715,12 @@ Write-Output "  Merge branch publish/$releaseTag into main; auto-tag-publish.yml
 if (-not $PrepareRelease) {
     Write-Output "Optional: add changelog entry automatically with ./Build-Module.ps1 -PrepareRelease"
 }
+
 # SIG # Begin signature block
-# MIIgzAYJKoZIhvcNAQcCoIIgvTCCILkCAQExDzANBglghkgBZQMEAgEFADB5Bgor
+# MIIgygYJKoZIhvcNAQcCoIIguzCCILcCAQExDzANBglghkgBZQMEAgEFADB5Bgor
 # BgEEAYI3AgEEoGswaTA0BgorBgEEAYI3AgEeMCYCAwEAAAQQH8w7YFlLCE63JNLG
-# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBfJFKK1taeoLw8
-# E3jng+Sduzt4dQf93xKpyBYgbqoZJKCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
+# KX7zUQIBAAIBAAIBAAIBAAIBADAxMA0GCWCGSAFlAwQCAQUABCBFRXtcWtdDZDKg
+# oeO9vqxv8HqHIad4zkuSZ4fNVZKo/aCCG1gwggN5MIIC/qADAgECAhAcz51nzeIZ
 # /xLZmv82guWnMAoGCCqGSM49BAMDMHwxCzAJBgNVBAYTAlVTMQ4wDAYDVQQIDAVU
 # ZXhhczEQMA4GA1UEBwwHSG91c3RvbjEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9u
 # MTEwLwYDVQQDDChTU0wuY29tIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkg
@@ -851,30 +866,30 @@ if (-not $PrepareRelease) {
 # BEvgsbxe25yEhJ0IdGa1pwCYsarldJhJVMdNcAOU7jyIMqHcczav3wtIXp/SwbXZ
 # 3xX0mfsLfANSJ47G4qPgx1atb6GIlTaQXzu/p4fTQeAIUVzZXT4K984IyfuO7NLj
 # WMtog1wGUpZD98pv+4Mt9Y5bvfPUjaUVjtePy1DVdi0rl5ESNYi0zyOmXVxtA5zz
-# xu1H7RdLZOZugT/XjX69rY9bMYIEyjCCBMYCAQEwgYwweDELMAkGA1UEBhMCVVMx
+# xu1H7RdLZOZugT/XjX69rY9bMYIEyDCCBMQCAQEwgYwweDELMAkGA1UEBhMCVVMx
 # DjAMBgNVBAgMBVRleGFzMRAwDgYDVQQHDAdIb3VzdG9uMREwDwYDVQQKDAhTU0wg
 # Q29ycDE0MDIGA1UEAwwrU1NMLmNvbSBDb2RlIFNpZ25pbmcgSW50ZXJtZWRpYXRl
 # IENBIEVDQyBSMgIQUR3u8+0Mq1hXs5hyxM0vzzANBglghkgBZQMEAgEFAKCBhDAY
 # BgorBgEEAYI3AgEMMQowCKACgAChAoAAMBkGCSqGSIb3DQEJAzEMBgorBgEEAYI3
 # AgEEMBwGCisGAQQBgjcCAQsxDjAMBgorBgEEAYI3AgEVMC8GCSqGSIb3DQEJBDEi
-# BCA8wQVChq2QZp5Igp5lsJ1FZsyffOsAcTXLtECDWL7PijALBgcqhkjOPQIBBQAE
-# aDBmAjEA4Pp1pwGRFQXK7NQARKraug0Ko+ZB6xTerxRnVrRUjtZU8zdawLnQXuiC
-# 7PC9ASqIAjEA2tUeUCGBLbepa9kH4VKtmsQREOCgmuzgafvSCwOyei5x4Ttw4RxF
-# xKRiGbJrZQt4oYIDIzCCAx8GCSqGSIb3DQEJBjGCAxAwggMMAgEBMGowVTELMAkG
-# A1UEBhMCR0IxGDAWBgNVBAoTD1NlY3RpZ28gTGltaXRlZDEsMCoGA1UEAxMjU2Vj
-# dGlnbyBQdWJsaWMgVGltZSBTdGFtcGluZyBDQSBSNDECEQDnTvJVsFBP+tum3/f8
-# i6MVMA0GCWCGSAFlAwQCAgUAoHkwGAYJKoZIhvcNAQkDMQsGCSqGSIb3DQEHATAc
-# BgkqhkiG9w0BCQUxDxcNMjYxMjI4MjI0NDIzWjA/BgkqhkiG9w0BCQQxMgQwixeF
-# x/7Lvzo/+CFU5J4TxV/WwW2MNnpSLT0BCDym7J5FN2II9J1v5UHe4pYLevT2MA0G
-# CSqGSIb3DQEBAQUABIICABzHJiI46osLNK5MthBRFQdDHzpJI0u68TlB2u0G0qrV
-# spjL/c8LGfE3aPeYuScEz18m9YsF9BugKGQ9JOOzODD+KSWQxWsZL84IMUhucqlF
-# g40NWpyes6OolvxrU3SPY2U/jUWezJ04LHQ9FbiEW02wdb/DO5bkr6S5weRwx+Q7
-# +RLNoLrROOe0fzECYDIIkNdcKCOFgJIxDwaNoWxGFO13W/8TRWMWCu78gd8MBfkz
-# teOWEyaEAzVzZMQOISi/sLo+JzPin4iMPEITnblny64nmLbmX8TQgcBSESD9THpb
-# zcQEsLKKMyoEXNDwCBcODviHg0Tj2ScC3e0sndiwqMhCnbc8zTrtZZG2jNtfJ5AJ
-# Raf8Kl8caIPc5BhemxfxbZ170oKpNNkCxEq869kAPNam5BPFyNrqAdnDISwNCKOY
-# OmZIm59OdOL9kb6kK0bRkv+xxpcCwraDD5yQydEK2zJ0/64ENuUJ70NbweEXJXRY
-# IjwCqXKgWw0B7C9fAS3mCmYpBJLL20W2Bvvfsv1YbJPEMoyG4UYvMdwRk1mlrr0K
-# yZnPFXAFKaziQokknL6lXs0ZtNGP4yLahlbz0gTOcVesjOp3V9F7IvSMKnqhekSW
-# BbiOkfngSk7eyTwnZjy1jZjXwJlngVMM0nrKeuWiKak3qSeM1KQYj55LnnSX7hfO
+# BCDoBYgNVe6ED2KWfi77jazAwfnZWlDLtCtQZdB0H67fEDALBgcqhkjOPQIBBQAE
+# ZjBkAjBLHiGHxvSOOrk2z2sWu/N84rmwttqQbXsNDHcRFxHCv9HGoSOSxCsrCovJ
+# ASjmqVkCMH58QsZa/0nLupP0BMfmaDX3v76bPC1ClF4Uda+vd1hDluyYAnxL8HEA
+# 97uORf+TC6GCAyMwggMfBgkqhkiG9w0BCQYxggMQMIIDDAIBATBqMFUxCzAJBgNV
+# BAYTAkdCMRgwFgYDVQQKEw9TZWN0aWdvIExpbWl0ZWQxLDAqBgNVBAMTI1NlY3Rp
+# Z28gUHVibGljIFRpbWUgU3RhbXBpbmcgQ0EgUjQxAhEA507yVbBQT/rbpt/3/Iuj
+# FTANBglghkgBZQMEAgIFAKB5MBgGCSqGSIb3DQEJAzELBgkqhkiG9w0BBwEwHAYJ
+# KoZIhvcNAQkFMQ8XDTI2MTIyOTE2MzU0NlowPwYJKoZIhvcNAQkEMTIEMBo0Z8hs
+# KdMgCcQFsLmpYjj/0s2AxBLJsh/hD1dNbkcE2UkNmZgSbGsr4Lhn4zsrxTANBgkq
+# hkiG9w0BAQEFAASCAgBOkHRD6SqOychLJD3QDGTizZxMf+VJMwGHQ21mXH8UJSig
+# iMEouLEGTzLzd/QtxAPgkfWn7ZrMWvaQL3ki5EphQcCzb2lx4DFf9/JUbXxQ/FGq
+# 5YmYPo4rjRr/FdyL8DawfrTe45zXO0YzL3Ua9Db0eTbpkMR4tN7f5spKD55odyvZ
+# CRCOyWtnrgK5Ya0FdsB6Jae+kvokf1soEoPbdpnfSFqoadnakQd/+Sdc3+FhTU3p
+# o8d1YDr/MdWVYYU6mp6Bh4qHbtErr54SvBjpAQVEevVCk5dBnN4OhvPxjKLM9B49
+# 7HC/QwHP6/1cA7ClWrsQxtIYXWIu/bsrfEyn1zs/mQL3dN6Fz9UF/T9CRaI+fHOH
+# T5DegAHc3Ij0RoiDcbNV3nOCu7TPKOaQJqP/8tRlrIp4tJCWneENM8ulND7ivNSR
+# wDT/y1ninBSumrl8F/rUfmACzLZ1OsJFUaJ7Wx5G0i+NeeDmNat1Q5uAIuFPCX00
+# nU3S4/AlvOLG6vA5DAt30Pnbb3dOFBB1GBYcJswpQwxwIPlkHTSiSy4GUOCssOG/
+# CQYeVPWyIHqy6Swky7X0urQB7i6sWOFgOLStN65ucf3w+ghmqYDWQLZSvX455bbQ
+# FAronNFf5slZL+r0/rSGHVbkKyfTju3YEGHKyL/f31DuDVfCIgokBBISwig7pQ==
 # SIG # End signature block

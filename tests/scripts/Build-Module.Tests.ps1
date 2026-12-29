@@ -502,6 +502,7 @@ Describe 'Build-Module' -Tag 'Unit' {
         It 'Aborts build when the release tag already exists as a git tag' {
             # Mock git to return the tag (simulating it exists)
             Mock git { '0.3.0-beta1' } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' }
+            Mock git { $null } -ParameterFilter { $args[0] -eq 'rev-parse' }
 
             $result = & $script:BuildModulePath -SkipSigning -SkipAnalysis
 
@@ -517,6 +518,43 @@ Describe 'Build-Module' -Tag 'Unit' {
             & $script:BuildModulePath -SkipSigning -SkipAnalysis
 
             Should -Not -Invoke Write-Error -ParameterFilter {
+                $Message -like '*tag*already exists*'
+            }
+        }
+
+        It 'Proceeds when the existing release tag points at HEAD (publish builds the tagged commit)' {
+            Mock git { 'v0.3.0-beta1' } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq 'v0.3.0-beta1' }
+            Mock git { $null } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq '0.3.0-beta1' }
+            Mock git { 'abc123' } -ParameterFilter { $args[0] -eq 'rev-parse' }
+
+            & $script:BuildModulePath -SkipSigning -SkipAnalysis
+
+            Should -Not -Invoke Write-Error -ParameterFilter {
+                $Message -like '*tag*already exists*'
+            }
+        }
+
+        It 'Aborts when the existing release tag points at a different commit than HEAD' {
+            Mock git { 'v0.3.0-beta1' } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq 'v0.3.0-beta1' }
+            Mock git { $null } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq '0.3.0-beta1' }
+            Mock git { 'head111' } -ParameterFilter { $args[0] -eq 'rev-parse' -and $args[3] -eq 'HEAD^{commit}' }
+            Mock git { 'tag222' } -ParameterFilter { $args[0] -eq 'rev-parse' -and $args[3] -like 'refs/tags/*' }
+
+            & $script:BuildModulePath -SkipSigning -SkipAnalysis
+
+            Should -Invoke Write-Error -ParameterFilter {
+                $Message -like '*tag*already exists*'
+            }
+        }
+
+        It 'Aborts when HEAD cannot be resolved even if the tag exists' {
+            Mock git { 'v0.3.0-beta1' } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq 'v0.3.0-beta1' }
+            Mock git { $null } -ParameterFilter { $args[0] -eq 'tag' -and $args[1] -eq '-l' -and $args[2] -eq '0.3.0-beta1' }
+            Mock git { $null } -ParameterFilter { $args[0] -eq 'rev-parse' }
+
+            & $script:BuildModulePath -SkipSigning -SkipAnalysis
+
+            Should -Invoke Write-Error -ParameterFilter {
                 $Message -like '*tag*already exists*'
             }
         }
