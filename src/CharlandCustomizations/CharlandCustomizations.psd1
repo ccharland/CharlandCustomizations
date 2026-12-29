@@ -30,7 +30,7 @@ CompanyName = ''
 Copyright = '(c) Christopher Charland. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'Troubleshoot AWS CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.'
+Description = 'Run any script block across many AWS accounts and regions in one call with Invoke-CHARScriptMultiRegionProfile. Troubleshoot CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates. Requires PowerShell 7.6 or later.'
 
 # Minimum version of the PowerShell engine required by this module
 PowerShellVersion = '7.6'

@@ -1,6 +1,6 @@
 # CharlandCustomizations
 
-**Troubleshoot AWS CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates across AWS accounts and regions with PowerShell 7.6 or later.** Missing AWS.Tools modules are installed on demand, and commands accept near-miss input and sensible defaults, so you can run useful commands on your first try.
+**Run any script block across many AWS accounts and regions in one call with Invoke-CHARScriptMultiRegionProfile. Troubleshoot CloudFormation stack failures, find IAM policies that reference deleted principals, audit EC2 security groups and inventory ACM certificates. Requires PowerShell 7.6 or later.** Missing AWS.Tools modules are installed on demand, and commands accept near-miss input and sensible defaults, so you can run useful commands on your first try.
 
 ## Features
 
