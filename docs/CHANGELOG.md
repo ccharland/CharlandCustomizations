@@ -2,9 +2,12 @@
 
 All notable changes to the CharlandCustomizations module will be documented in this file.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-29
+First stable release: the `1.0.0-prerelease1` content plus the fix below.
+### Changed
+- Module description (manifest and `README.md`) now leads with `Invoke-CHARScriptMultiRegionProfile`. Gallery tags trimmed from 32 to 18 (duplicates and broad tags removed; `MultiRegion` and `PSEdition_Core` added). `assets/psgallery-description.md` is no longer used (the Gallery page shows the manifest `Description`); its content is now `unused`, and the file stays because `publish.yml` checks that it exists. The manifest signature block was removed and must be re-applied
 ### Fixed
-- `publish.yml` — the "Remind to sync PSGallery description" step failed to parse (`$version:` read as a scoped variable), so the publish job reported failure after a successful publish and "Lock release tag" was skipped. Uses `${version}` now (#156)
+- `publish.yml` — the "Remind to sync PSGallery description" step failed to parse (`$version:` read as a scoped variable), so the publish job reported failure after a successful publish and "Lock release tag" was skipped. Uses `${version}` now (#184)
 
 ## [1.0.0-prerelease1] - 2026-12-29
 ### Breaking Changes
